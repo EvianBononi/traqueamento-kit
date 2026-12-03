@@ -1,0 +1,53 @@
+{
+  "id": "1f6a2c3d-4b5e-4f70-8a9b-0c1d2e3f4a5b",
+  "creation_date": 1764684000000,
+  "event": "PURCHASE_APPROVED",
+  "version": "2.0.0",
+  "data": {
+    "product": {
+      "id": 4567890,
+      "ucode": "a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d",
+      "name": "Curso Tráfego Pago do Zero",
+      "warranty_date": "2026-12-09T00:00:00Z",
+      "has_co_production": false,
+      "is_physical_product": false
+    },
+    "affiliates": [{ "affiliate_code": "", "name": "" }],
+    "buyer": {
+      "email": "Maria.Silva@Exemplo.com.br",
+      "name": "Maria Aparecida da Silva",
+      "first_name": "Maria",
+      "last_name": "da Silva",
+      "checkout_phone_code": "55",
+      "checkout_phone": "11987654321",
+      "address": { "city": "São Paulo", "country": "Brasil", "country_iso": "BR", "state": "SP", "zipcode": "01310100" },
+      "document": "12345678909",
+      "document_type": "CPF"
+    },
+    "producer": { "name": "Produtora Exemplo LTDA", "document": "12345678000190", "legal_nature": "Pessoa Jurídica" },
+    "commissions": [
+      { "value": 44.73, "source": "MARKETPLACE", "currency_value": "BRL" },
+      { "value": 452.27, "source": "PRODUCER", "currency_value": "BRL" }
+    ],
+    "purchase": {
+      "approved_date": 1764683990000,
+      "full_price": { "value": 497, "currency_value": "BRL" },
+      "price": { "value": 497, "currency_value": "BRL" },
+      "checkout_country": { "name": "Brasil", "iso": "BR" },
+      "order_bump": { "is_order_bump": false },
+      "original_offer_price": { "value": 497, "currency_value": "BRL" },
+      "order_date": 1764683950000,
+      "status": "APPROVED",
+      "transaction": "HP17646839500001",
+      "payment": { "installments_number": 1, "type": "PIX" },
+      "offer": { "code": "k3x9pq2m", "coupon_code": null },
+      "sckPaymentLink": "sckPaymentLink",
+      "invoice_by": "HOTMART",
+      "subscription_anticipation_purchase": false,
+      "origin": { "sck": "0b6c1d3e-8f2a-4c5b-9d7e-1a2b3c4d5e6f", "xcod": "", "src": "" },
+      "business_model": "I",
+      "is_funnel": false
+    },
+    "subscription": { "status": "INACTIVE", "plan": { "id": 0, "name": "" }, "subscriber": { "code": "" } }
+  }
+}

@@ -1,0 +1,8 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": { "lib": ["ES2022", "DOM", "DOM.Iterable"] },
+  "include": ["src", "test", "vitest.config.ts"],
+  // Testes que leem o s.js construído usam APIs do Node; @types/node aqui mudaria a resolução de
+  // peers do vitest no workspace e quebraria o typecheck do apps/edge (workers-types).
+  "exclude": ["test/size.test.ts", "test/bundle.test.ts"]
+}

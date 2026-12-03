@@ -1,0 +1,42 @@
+name = "tk-painel"
+main = "src/index.ts"
+compatibility_date = "2026-11-01"
+compatibility_flags = ["nodejs_compat"]
+
+# Só nos domínios próprios: nada de *.workers.dev nem URLs de preview.
+workers_dev = false
+preview_urls = false
+
+# Mesmo Worker em dois hosts: o painel (com login) e a página de teste pública (só /teste/*).
+# Os domínios NÃO ficam aqui: o instalador (pnpm instalar) publica com
+#   --domain painel.<dominio> --domain teste.<dominio>
+
+# Smart Placement: o Worker roda perto do banco (Supabase), não perto de quem acessa.
+# Cada página faz 1 a 3 idas ao Supabase; perto do banco cada ida custa poucos ms.
+[placement]
+mode = "smart"
+
+# Arquivos estáticos (Tailwind fixado em public/vendor). O Worker decide tudo primeiro:
+# os estáticos só saem pelo host do painel.
+[assets]
+binding = "ASSETS"
+directory = "public"
+run_worker_first = true
+
+# "Simular compra": o painel chama o motor direto pelo Service Binding (Worker tk-motor).
+# Sem o binding (ex.: motor não rodando localmente), cai para https://MOTOR_HOST.
+[[services]]
+binding = "MOTOR"
+service = "tk-motor"
+
+# Valores neutros: o instalador troca na publicação com --var NOME:valor (a partir do seu domínio).
+[vars]
+# Origem do painel: comparada com o Origin dos POST (CSRF). Não é segredo.
+PANEL_ORIGIN = "https://painel.seudominio.com.br"
+# Host da página de teste pública (separado do painel). Não é segredo.
+TEST_HOST = "teste.seudominio.com.br"
+# Hostname do motor (destino do CNAME nas instruções de instalação). Não é segredo.
+MOTOR_HOST = "t.seudominio.com.br"
+
+# Segredos NÃO ficam aqui: use `wrangler secret put <NOME>` (produção) e .dev.vars (local).
+# Nomes: SUPABASE_URL, SUPABASE_ANON_KEY, SUPABASE_SERVICE_KEY (ver .dev.vars.example).

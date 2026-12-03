@@ -1,0 +1,22 @@
+{
+  "name": "traqueamento",
+  "private": true,
+  "version": "0.0.0",
+  "packageManager": "pnpm@11.13.0",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "instalar": "node scripts/instalar.mjs",
+    "atualizar": "node scripts/instalar.mjs --publicar",
+    "conferir": "node scripts/instalar.mjs --conferir",
+    "dominio": "node scripts/instalar.mjs --enderecos",
+    "senha": "node scripts/instalar.mjs --senha",
+    "test": "pnpm -r test && vitest run --dir scripts",
+    "typecheck": "pnpm -r typecheck",
+    "build": "pnpm -r build",
+    "check:secrets": "bash scripts/check-secrets.sh"
+  },
+  "devDependencies": {
+    "typescript": "^5.9.0",
+    "vitest": "^4.1.12"
+  }
+}

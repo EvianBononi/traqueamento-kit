@@ -1,0 +1,22 @@
+name = "tk-motor"
+main = "src/index.ts"
+compatibility_date = "2026-11-01"
+compatibility_flags = ["nodejs_compat"]
+
+# Só no domínio próprio (t.<dominio>): o cookie precisa ficar no seu domínio, não em *.workers.dev.
+workers_dev = false
+preview_urls = false
+
+# Rota do motor: o instalador (pnpm instalar) publica com --domain t.<dominio>.
+# O domínio não fica neste arquivo, para ele continuar igual para todo mundo.
+
+[assets]
+binding = "ASSETS"
+directory = "public"
+# /s.js (e demais arquivos de public/) é servido estático, sem invocar o Worker.
+run_worker_first = ["/c", "/health", "/w/*"]
+
+[triggers]
+crons = ["* * * * *"]
+
+# Segredos NÃO ficam aqui: use `wrangler secret put <NOME>` (produção) e .dev.vars (local).

@@ -1,0 +1,26 @@
+{
+  "name": "@tk/edge",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit",
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy"
+  },
+  "dependencies": {
+    "@supabase/supabase-js": "^2.58.0",
+    "@tk/connector-contract": "workspace:*",
+    "@tk/connector-ga4": "workspace:*",
+    "@tk/connector-meta": "workspace:*",
+    "@tk/core": "workspace:*"
+  },
+  "devDependencies": {
+    "@cloudflare/vitest-plugin": "1.8.5",
+    "@cloudflare/workers-types": "^5.20261117.1",
+    "typescript": "^5.9.0",
+    "vitest": "^4.1.12",
+    "wrangler": "4.165.0"
+  }
+}

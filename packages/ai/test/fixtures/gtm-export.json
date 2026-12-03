@@ -1,0 +1,929 @@
+{
+  "exportFormatVersion": 2,
+  "exportTime": "2026-01-01 00:00:00",
+  "containerVersion": {
+    "path": "accounts/1000/containers/2000/versions/0",
+    "accountId": "1000",
+    "containerId": "2000",
+    "containerVersionId": "0",
+    "container": {
+      "path": "accounts/1000/containers/2000",
+      "accountId": "1000",
+      "containerId": "2000",
+      "name": "[WEB] - Cliente Exemplo",
+      "publicId": "GTM-TESTE12",
+      "usageContext": [
+        "WEB"
+      ]
+    },
+    "tag": [
+      {
+        "accountId": "1000",
+        "containerId": "2000",
+        "tagId": "1",
+        "name": "00 | Meta - PageView",
+        "type": "cvt_ABCDE",
+        "parameter": [
+          {
+            "type": "BOOLEAN",
+            "key": "disablePushState",
+            "value": "false"
+          },
+          {
+            "type": "TEMPLATE",
+            "key": "eventId",
+            "value": "{{Event ID}}"
+          },
+          {
+            "type": "TEMPLATE",
+            "key": "pixelId",
+            "value": "{{Meta - Pixel ID}}"
+          },
+          {
+            "type": "TEMPLATE",
+            "key": "eventName",
+            "value": "standard"
+          },
+          {
+            "type": "TEMPLATE",
+            "key": "standardEventName",
+            "value": "PageView"
+          }
+        ],
+        "firingTriggerId": [
+          "2147479553"
+        ],
+        "tagFiringOption": "ONCE_PER_EVENT"
+      },
+      {
+        "accountId": "1000",
+        "containerId": "2000",
+        "tagId": "2",
+        "name": "01 | Meta - Lead",
+        "type": "cvt_ABCDE",
+        "parameter": [
+          {
+            "type": "BOOLEAN",
+            "key": "disablePushState",
+            "value": "false"
+          },
+          {
+            "type": "TEMPLATE",
+            "key": "eventId",
+            "value": "{{Event ID}}"
+          },
+          {
+            "type": "TEMPLATE",
+            "key": "pixelId",
+            "value": "{{Meta - Pixel ID}}"
+          },
+          {
+            "type": "TEMPLATE",
+            "key": "eventName",
+            "value": "standard"
+          },
+          {
+            "type": "TEMPLATE",
+            "key": "standardEventName",
+            "value": "Lead"
+          }
+        ],
+        "firingTriggerId": [
+          "10",
+          "15"
+        ],
+        "tagFiringOption": "ONCE_PER_EVENT",
+        "blockingTriggerId": [
+          "14"
+        ]
+      },
+      {
+        "accountId": "1000",
+        "containerId": "2000",
+        "tagId": "3",
+        "name": "01 | Meta - Lead obrigado",
+        "type": "cvt_ABCDE",
+        "parameter": [
+          {
+            "type": "BOOLEAN",
+            "key": "disablePushState",
+            "value": "false"
+          },
+          {
+            "type": "TEMPLATE",
+            "key": "eventId",
+            "value": "{{Event ID}}"
+          },
+          {
+            "type": "TEMPLATE",
+            "key": "pixelId",
+            "value": "{{Meta - Pixel ID}}"
+          },
+          {
+            "type": "TEMPLATE",
+            "key": "eventName",
+            "value": "standard"
+          },
+          {
+            "type": "TEMPLATE",
+            "key": "standardEventName",
+            "value": "Lead"
+          }
+        ],
+        "firingTriggerId": [
+          "12"
+        ],
+        "tagFiringOption": "ONCE_PER_EVENT"
+      },
+      {
+        "accountId": "1000",
+        "containerId": "2000",
+        "tagId": "4",
+        "name": "01 | Meta - Contact WhatsApp",
+        "type": "cvt_ABCDE",
+        "parameter": [
+          {
+            "type": "BOOLEAN",
+            "key": "disablePushState",
+            "value": "false"
+          },
+          {
+            "type": "TEMPLATE",
+            "key": "eventId",
+            "value": "{{Event ID}}"
+          },
+          {
+            "type": "TEMPLATE",
+            "key": "pixelId",
+            "value": "{{Meta - Pixel ID}}"
+          },
+          {
+            "type": "TEMPLATE",
+            "key": "eventName",
+            "value": "standard"
+          },
+          {
+            "type": "TEMPLATE",
+            "key": "standardEventName",
+            "value": "Contact"
+          }
+        ],
+        "firingTriggerId": [
+          "11"
+        ],
+        "tagFiringOption": "ONCE_PER_EVENT",
+        "paused": true
+      },
+      {
+        "accountId": "1000",
+        "containerId": "2000",
+        "tagId": "5",
+        "name": "02 | Meta - Agendamento",
+        "type": "cvt_ABCDE",
+        "parameter": [
+          {
+            "type": "BOOLEAN",
+            "key": "disablePushState",
+            "value": "false"
+          },
+          {
+            "type": "TEMPLATE",
+            "key": "eventId",
+            "value": "{{Event ID}}"
+          },
+          {
+            "type": "TEMPLATE",
+            "key": "pixelId",
+            "value": "{{Meta - Pixel ID}}"
+          },
+          {
+            "type": "TEMPLATE",
+            "key": "eventName",
+            "value": "standard"
+          },
+          {
+            "type": "TEMPLATE",
+            "key": "standardEventName",
+            "value": "Schedule"
+          }
+        ],
+        "firingTriggerId": [
+          "13"
+        ],
+        "tagFiringOption": "ONCE_PER_EVENT"
+      },
+      {
+        "accountId": "1000",
+        "containerId": "2000",
+        "tagId": "6",
+        "name": "02 | Meta - Form View",
+        "type": "cvt_ABCDE",
+        "parameter": [
+          {
+            "type": "BOOLEAN",
+            "key": "disablePushState",
+            "value": "false"
+          },
+          {
+            "type": "TEMPLATE",
+            "key": "eventId",
+            "value": "{{Event ID}}"
+          },
+          {
+            "type": "TEMPLATE",
+            "key": "pixelId",
+            "value": "{{Meta - Pixel ID}}"
+          },
+          {
+            "type": "TEMPLATE",
+            "key": "eventName",
+            "value": "custom"
+          },
+          {
+            "type": "TEMPLATE",
+            "key": "customEventName",
+            "value": "FormView"
+          }
+        ],
+        "firingTriggerId": [
+          "13"
+        ],
+        "tagFiringOption": "ONCE_PER_EVENT"
+      },
+      {
+        "accountId": "1000",
+        "containerId": "2000",
+        "tagId": "7",
+        "name": "01 | GA4 - Lead",
+        "type": "gaawe",
+        "parameter": [
+          {
+            "type": "BOOLEAN",
+            "key": "sendEcommerceData",
+            "value": "false"
+          },
+          {
+            "type": "TEMPLATE",
+            "key": "eventName",
+            "value": "generate_lead"
+          },
+          {
+            "type": "TEMPLATE",
+            "key": "measurementIdOverride",
+            "value": "{{GA4 - ID}}"
+          },
+          {
+            "type": "LIST",
+            "key": "eventSettingsTable",
+            "list": [
+              {
+                "type": "MAP",
+                "map": [
+                  {
+                    "type": "TEMPLATE",
+                    "key": "parameter",
+                    "value": "event_id"
+                  },
+                  {
+                    "type": "TEMPLATE",
+                    "key": "parameterValue",
+                    "value": "{{Event ID}}"
+                  }
+                ]
+              }
+            ]
+          }
+        ],
+        "firingTriggerId": [
+          "10"
+        ]
+      },
+      {
+        "accountId": "1000",
+        "containerId": "2000",
+        "tagId": "8",
+        "name": "0 | Tag do Google",
+        "type": "googtag",
+        "parameter": [
+          {
+            "type": "TEMPLATE",
+            "key": "tagId",
+            "value": "{{GA4 - ID}}"
+          },
+          {
+            "type": "LIST",
+            "key": "configSettingsTable",
+            "list": [
+              {
+                "type": "MAP",
+                "map": [
+                  {
+                    "type": "TEMPLATE",
+                    "key": "parameter",
+                    "value": "send_page_view"
+                  },
+                  {
+                    "type": "TEMPLATE",
+                    "key": "parameterValue",
+                    "value": "false"
+                  }
+                ]
+              },
+              {
+                "type": "MAP",
+                "map": [
+                  {
+                    "type": "TEMPLATE",
+                    "key": "parameter",
+                    "value": "server_container_url"
+                  },
+                  {
+                    "type": "TEMPLATE",
+                    "key": "parameterValue",
+                    "value": "{{Server URL}}"
+                  }
+                ]
+              }
+            ]
+          }
+        ],
+        "firingTriggerId": [
+          "2147479553"
+        ]
+      },
+      {
+        "accountId": "1000",
+        "containerId": "2000",
+        "tagId": "9",
+        "name": "01 | Google Ads - Lead",
+        "type": "awct",
+        "parameter": [
+          {
+            "type": "BOOLEAN",
+            "key": "enableConversionLinker",
+            "value": "true"
+          },
+          {
+            "type": "TEMPLATE",
+            "key": "conversionId",
+            "value": "{{Ads - ID}}"
+          },
+          {
+            "type": "TEMPLATE",
+            "key": "conversionLabel",
+            "value": "{{Ads - Lead}}"
+          },
+          {
+            "type": "TEMPLATE",
+            "key": "conversionCookiePrefix",
+            "value": "_gcl"
+          }
+        ],
+        "firingTriggerId": [
+          "10"
+        ]
+      },
+      {
+        "accountId": "1000",
+        "containerId": "2000",
+        "tagId": "20",
+        "name": "01 | Google Ads - Contato",
+        "type": "awct",
+        "parameter": [
+          {
+            "type": "BOOLEAN",
+            "key": "enableConversionLinker",
+            "value": "true"
+          },
+          {
+            "type": "TEMPLATE",
+            "key": "conversionId",
+            "value": "{{Ads - ID}}"
+          },
+          {
+            "type": "TEMPLATE",
+            "key": "conversionLabel",
+            "value": "{{Ads - Contato}}"
+          },
+          {
+            "type": "TEMPLATE",
+            "key": "conversionCookiePrefix",
+            "value": "_gcl"
+          }
+        ],
+        "firingTriggerId": [
+          "11"
+        ]
+      },
+      {
+        "accountId": "1000",
+        "containerId": "2000",
+        "tagId": "21",
+        "name": "02 | Google Ads - Agendamento",
+        "type": "awct",
+        "parameter": [
+          {
+            "type": "BOOLEAN",
+            "key": "enableConversionLinker",
+            "value": "true"
+          },
+          {
+            "type": "TEMPLATE",
+            "key": "conversionId",
+            "value": "{{Ads - ID}}"
+          },
+          {
+            "type": "TEMPLATE",
+            "key": "conversionLabel",
+            "value": "LiteralLabel9"
+          },
+          {
+            "type": "TEMPLATE",
+            "key": "conversionCookiePrefix",
+            "value": "_gcl"
+          }
+        ],
+        "firingTriggerId": [
+          "13"
+        ]
+      },
+      {
+        "accountId": "1000",
+        "containerId": "2000",
+        "tagId": "22",
+        "name": "0 | Vinculador de conversões",
+        "type": "gclidw",
+        "parameter": [
+          {
+            "type": "BOOLEAN",
+            "key": "enableCrossDomain",
+            "value": "false"
+          }
+        ],
+        "firingTriggerId": [
+          "2147479553"
+        ]
+      },
+      {
+        "accountId": "1000",
+        "containerId": "2000",
+        "tagId": "23",
+        "name": "00 | OpenAI - Base",
+        "type": "html",
+        "parameter": [
+          {
+            "type": "TEMPLATE",
+            "key": "html",
+            "value": "<script>\n(function(w,d,s,u,n){w[n]=w[n]||function(){(w[n].q=w[n].q||[]).push(arguments)};})(window,document,'script','https://example.invalid/oaiq.min.js','oaiq');\noaiq('init',{pixelId:'oaiPixelTeste1'});\noaiq('measure','page_viewed',{type:'contents'});\n</script>"
+          },
+          {
+            "type": "BOOLEAN",
+            "key": "supportDocumentWrite",
+            "value": "false"
+          }
+        ],
+        "firingTriggerId": [
+          "2147479553"
+        ]
+      },
+      {
+        "accountId": "1000",
+        "containerId": "2000",
+        "tagId": "24",
+        "name": "01 | OpenAI - Contato WhatsApp",
+        "type": "html",
+        "parameter": [
+          {
+            "type": "TEMPLATE",
+            "key": "html",
+            "value": "<script>\noaiq('measure','custom',{type:'custom'},{custom_event_name:'contactwpp',event_id:'{{Event ID}}'});\n</script>"
+          },
+          {
+            "type": "BOOLEAN",
+            "key": "supportDocumentWrite",
+            "value": "false"
+          }
+        ],
+        "firingTriggerId": [
+          "11"
+        ]
+      },
+      {
+        "accountId": "1000",
+        "containerId": "2000",
+        "tagId": "25",
+        "name": "00 | TikTok - PageView",
+        "type": "html",
+        "parameter": [
+          {
+            "type": "TEMPLATE",
+            "key": "html",
+            "value": "<script>ttq.load('TESTE');ttq.page();</script>"
+          },
+          {
+            "type": "BOOLEAN",
+            "key": "supportDocumentWrite",
+            "value": "false"
+          }
+        ],
+        "firingTriggerId": [
+          "2147479553"
+        ]
+      },
+      {
+        "accountId": "1000",
+        "containerId": "2000",
+        "tagId": "26",
+        "name": "0 | Cookie Creator",
+        "type": "cvt_COOKIE",
+        "parameter": [
+          {
+            "type": "TEMPLATE",
+            "key": "text1CookieName",
+            "value": "lead_email"
+          },
+          {
+            "type": "TEMPLATE",
+            "key": "text1CookieValue",
+            "value": "{{dlv - email}}"
+          }
+        ],
+        "firingTriggerId": [
+          "10"
+        ]
+      },
+      {
+        "accountId": "1000",
+        "containerId": "2000",
+        "tagId": "27",
+        "name": "99 | Meta - Purchase",
+        "type": "cvt_ABCDE",
+        "parameter": [
+          {
+            "type": "BOOLEAN",
+            "key": "disablePushState",
+            "value": "false"
+          },
+          {
+            "type": "TEMPLATE",
+            "key": "eventId",
+            "value": "{{Event ID}}"
+          },
+          {
+            "type": "TEMPLATE",
+            "key": "pixelId",
+            "value": "{{Meta - Pixel ID}}"
+          },
+          {
+            "type": "TEMPLATE",
+            "key": "eventName",
+            "value": "standard"
+          },
+          {
+            "type": "TEMPLATE",
+            "key": "standardEventName",
+            "value": "Purchase"
+          }
+        ],
+        "firingTriggerId": [
+          "15"
+        ],
+        "tagFiringOption": "ONCE_PER_EVENT"
+      }
+    ],
+    "trigger": [
+      {
+        "accountId": "1000",
+        "containerId": "2000",
+        "triggerId": "10",
+        "name": "Todos os Formulários",
+        "type": "FORM_SUBMISSION",
+        "waitForTags": {
+          "type": "TEMPLATE"
+        },
+        "checkValidation": {
+          "type": "TEMPLATE"
+        }
+      },
+      {
+        "accountId": "1000",
+        "containerId": "2000",
+        "triggerId": "11",
+        "name": "Click URL - WhatsApp",
+        "type": "LINK_CLICK",
+        "filter": [
+          {
+            "type": "MATCH_REGEX",
+            "parameter": [
+              {
+                "type": "TEMPLATE",
+                "key": "arg0",
+                "value": "{{Click URL}}"
+              },
+              {
+                "type": "TEMPLATE",
+                "key": "arg1",
+                "value": "api.whatsapp|wa.me"
+              }
+            ]
+          }
+        ],
+        "waitForTags": {
+          "type": "BOOLEAN",
+          "value": "false"
+        }
+      },
+      {
+        "accountId": "1000",
+        "containerId": "2000",
+        "triggerId": "12",
+        "name": "Página de obrigado",
+        "type": "PAGEVIEW",
+        "filter": [
+          {
+            "type": "EQUALS",
+            "parameter": [
+              {
+                "type": "TEMPLATE",
+                "key": "arg0",
+                "value": "{{Page Path}}"
+              },
+              {
+                "type": "TEMPLATE",
+                "key": "arg1",
+                "value": "/obrigado"
+              }
+            ]
+          },
+          {
+            "type": "CONTAINS",
+            "parameter": [
+              {
+                "type": "TEMPLATE",
+                "key": "arg0",
+                "value": "{{Page Hostname}}"
+              },
+              {
+                "type": "TEMPLATE",
+                "key": "arg1",
+                "value": "staging"
+              },
+              {
+                "type": "BOOLEAN",
+                "key": "negate",
+                "value": "true"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "accountId": "1000",
+        "containerId": "2000",
+        "triggerId": "13",
+        "name": "Evento schedule /form-*",
+        "type": "CUSTOM_EVENT",
+        "customEventFilter": [
+          {
+            "type": "EQUALS",
+            "parameter": [
+              {
+                "type": "TEMPLATE",
+                "key": "arg0",
+                "value": "{{_event}}"
+              },
+              {
+                "type": "TEMPLATE",
+                "key": "arg1",
+                "value": "schedule"
+              }
+            ]
+          }
+        ],
+        "filter": [
+          {
+            "type": "STARTS_WITH",
+            "parameter": [
+              {
+                "type": "TEMPLATE",
+                "key": "arg0",
+                "value": "{{Page Path}}"
+              },
+              {
+                "type": "TEMPLATE",
+                "key": "arg1",
+                "value": "/form-"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "accountId": "1000",
+        "containerId": "2000",
+        "triggerId": "14",
+        "name": "Exceção - LP antiga",
+        "type": "CUSTOM_EVENT",
+        "customEventFilter": [
+          {
+            "type": "EQUALS",
+            "parameter": [
+              {
+                "type": "TEMPLATE",
+                "key": "arg0",
+                "value": "{{_event}}"
+              },
+              {
+                "type": "TEMPLATE",
+                "key": "arg1",
+                "value": "lead_site"
+              }
+            ]
+          }
+        ],
+        "filter": [
+          {
+            "type": "CONTAINS",
+            "parameter": [
+              {
+                "type": "TEMPLATE",
+                "key": "arg0",
+                "value": "{{Page Path}}"
+              },
+              {
+                "type": "TEMPLATE",
+                "key": "arg1",
+                "value": "/lp-antiga"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "accountId": "1000",
+        "containerId": "2000",
+        "triggerId": "15",
+        "name": "Evento lead_site",
+        "type": "CUSTOM_EVENT",
+        "customEventFilter": [
+          {
+            "type": "EQUALS",
+            "parameter": [
+              {
+                "type": "TEMPLATE",
+                "key": "arg0",
+                "value": "{{_event}}"
+              },
+              {
+                "type": "TEMPLATE",
+                "key": "arg1",
+                "value": "lead_site"
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "variable": [
+      {
+        "accountId": "1000",
+        "containerId": "2000",
+        "variableId": "30",
+        "name": "Meta - Pixel ID",
+        "type": "c",
+        "parameter": [
+          {
+            "type": "TEMPLATE",
+            "key": "value",
+            "value": "111222333444555"
+          }
+        ]
+      },
+      {
+        "accountId": "1000",
+        "containerId": "2000",
+        "variableId": "31",
+        "name": "GA4 - ID",
+        "type": "c",
+        "parameter": [
+          {
+            "type": "TEMPLATE",
+            "key": "value",
+            "value": "G-TESTE12345"
+          }
+        ]
+      },
+      {
+        "accountId": "1000",
+        "containerId": "2000",
+        "variableId": "32",
+        "name": "Ads - ID",
+        "type": "c",
+        "parameter": [
+          {
+            "type": "TEMPLATE",
+            "key": "value",
+            "value": "123456789"
+          }
+        ]
+      },
+      {
+        "accountId": "1000",
+        "containerId": "2000",
+        "variableId": "33",
+        "name": "Ads - Lead",
+        "type": "c",
+        "parameter": [
+          {
+            "type": "TEMPLATE",
+            "key": "value",
+            "value": "LeadLabel_abc"
+          }
+        ]
+      },
+      {
+        "accountId": "1000",
+        "containerId": "2000",
+        "variableId": "34",
+        "name": "Ads - Contato",
+        "type": "c",
+        "parameter": [
+          {
+            "type": "TEMPLATE",
+            "key": "value",
+            "value": "{{Ads - Contato base}}"
+          }
+        ]
+      },
+      {
+        "accountId": "1000",
+        "containerId": "2000",
+        "variableId": "35",
+        "name": "Ads - Contato base",
+        "type": "c",
+        "parameter": [
+          {
+            "type": "TEMPLATE",
+            "key": "value",
+            "value": "ContatoLabel_xyz"
+          }
+        ]
+      },
+      {
+        "accountId": "1000",
+        "containerId": "2000",
+        "variableId": "36",
+        "name": "Server URL",
+        "type": "c",
+        "parameter": [
+          {
+            "type": "TEMPLATE",
+            "key": "value",
+            "value": "https://sgtm.exemplo.com.br"
+          }
+        ]
+      },
+      {
+        "accountId": "1000",
+        "containerId": "2000",
+        "variableId": "37",
+        "name": "dlv - email",
+        "type": "v",
+        "parameter": [
+          {
+            "type": "INTEGER",
+            "key": "dataLayerVersion",
+            "value": "2"
+          },
+          {
+            "type": "TEMPLATE",
+            "key": "name",
+            "value": "email"
+          }
+        ]
+      }
+    ],
+    "builtInVariable": [
+      {
+        "accountId": "1000",
+        "containerId": "2000",
+        "type": "PAGE_PATH",
+        "name": "Page Path"
+      },
+      {
+        "accountId": "1000",
+        "containerId": "2000",
+        "type": "CLICK_URL",
+        "name": "Click URL"
+      },
+      {
+        "accountId": "1000",
+        "containerId": "2000",
+        "type": "EVENT",
+        "name": "Event"
+      }
+    ],
+    "fingerprint": "0",
+    "tagManagerUrl": "https://tagmanager.google.com/#/versions/accounts/1000/containers/2000/versions/0?apiLink=version"
+  }
+}

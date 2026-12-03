@@ -1,0 +1,17 @@
+<!doctype html>
+<html>
+<head>
+  <title>Agende sua avaliação</title>
+  <script>
+    window.dataLayer = window.dataLayer || [];
+    function onBooked() {
+      dataLayer.push({ 'event': 'schedule', 'servico': 'avaliacao' });
+    }
+    dataLayer.push({event: 'gtm.js'});
+    gtag('event', 'clique_cta', { local: 'topo' });
+  </script>
+</head>
+<body>
+  <iframe src="https://calendly.com/clinica/avaliacao"></iframe>
+</body>
+</html>

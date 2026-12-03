@@ -1,0 +1,4 @@
+# Copie para .dev.vars (ignorado pelo git) e preencha. Somente nomes; nunca valores reais aqui.
+SUPABASE_URL=
+SUPABASE_SERVICE_KEY=
+PII_KEY=

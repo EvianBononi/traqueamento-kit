@@ -1,0 +1,8 @@
+# Copie para .dev.vars (ignorado pelo git) e preencha. Somente nomes; nunca valores reais aqui.
+SUPABASE_URL=
+SUPABASE_ANON_KEY=
+SUPABASE_SERVICE_KEY=
+# Só para rodar local (sobrescreve [vars] do wrangler.toml), junto com `pnpm dev`
+# (= wrangler dev --local-upstream localhost:8787; sem isso o wrangler troca Host e Origin pelo da 1ª rota):
+# PANEL_ORIGIN=http://localhost:8787
+# Página de teste local: npx wrangler dev --local-upstream 127.0.0.1:8787 --var TEST_HOST:127.0.0.1

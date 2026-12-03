@@ -1,0 +1,50 @@
+{
+  "contact_id": "CONTATOEXEMPLO000001",
+  "first_name": "Ana",
+  "last_name": "Paula Ferreira",
+  "full_name": "Ana Paula Ferreira",
+  "email": "Ana.Ferreira@Exemplo.com.br",
+  "phone": "+5500988888888",
+  "tags": "lead-site,formulario-inscricao",
+  "address1": "",
+  "city": "São Paulo",
+  "state": "SP",
+  "country": "BR",
+  "timezone": "America/Sao_Paulo",
+  "date_created": "2026-12-02T13:58:41.123Z",
+  "postal_code": "01310-100",
+  "full_address": "São Paulo SP 01310-100",
+  "contact_type": "lead",
+  "location": {
+    "name": "Escola Exemplo",
+    "address": "",
+    "city": "São Paulo",
+    "state": "SP",
+    "country": "BR",
+    "postalCode": "",
+    "fullAddress": "",
+    "id": "LOCALEXEMPLO00000001"
+  },
+  "tk_vid": "0b6c1d3e-8f2a-4c5b-9d7e-1a2b3c4d5e6f",
+  "Qual seu maior desafio?": "Gerar leads",
+  "workflow": { "id": "00000000-0000-4000-8000-0000000000f1", "name": "Lead do formulário de inscrição" },
+  "triggerData": {},
+  "contact": {
+    "attributionSource": {
+      "sessionSource": "Paid Social",
+      "url": "https://www.a.com.br/inscricao?utm_source=facebook&utm_medium=cpc&utm_campaign=dez&fbclid=IwAR3ghlClick",
+      "campaign": "",
+      "utmSource": "facebook",
+      "utmMedium": "cpc",
+      "utmCampaign": "dez",
+      "utmContent": "video-1",
+      "referrer": "https://l.facebook.com/",
+      "fbclid": "IwAR3ghlClick",
+      "medium": "form",
+      "mediumId": "FORMEXEMPLO000000001"
+    },
+    "lastAttributionSource": {}
+  },
+  "attributionSource": {},
+  "customData": {}
+}
