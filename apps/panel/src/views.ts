@@ -28,6 +28,7 @@ import {
   type TriggerChoice,
   type WhenPart,
 } from '@tk/admin';
+import { AO_VIVO_JS_PATH } from './ao-vivo-js';
 import { EVENTOS_JS_PATH } from './eventos-js';
 import type { ClientDetail, ClientSite, ClientSummary, RecentEvent } from './deps';
 import type { EventStatus } from './status';
@@ -551,10 +552,28 @@ function signal(v: ClientView): H {
     .map(([s, n]) => `${n} ${n === 1 ? STATUS[s].text : COUNT_PLURAL[s]}`)
     .join(', ');
   return html`<div class="signal">
+  <div class="signal-live" data-ao-vivo="sinal">
   <ol class="dots" aria-hidden="true">${empty}${dots}</ol>
   ${text}
   ${counts ? html`<span class="sr">Últimos ${Math.min(events.length, SIGNAL_SIZE)} eventos: ${counts}.</span>` : ''}
+  </div>
+  ${liveBar(now)}
 </div>`;
+}
+
+const clockFmt = new Intl.DateTimeFormat('pt-BR', { timeZone: 'America/Sao_Paulo', hour: '2-digit', minute: '2-digit', second: '2-digit' });
+
+/**
+ * "Atualizar" + hora + "Atualizar sozinho" (o /ao-vivo.js troca os blocos `data-ao-vivo` a cada 15 s).
+ * Sem JS: "Atualizar" é um link para a própria página; o interruptor e o aviso de erro ficam escondidos.
+ */
+function liveBar(now: number): H {
+  return html`<div class="ao-vivo" data-ao-vivo-barra>
+    <a class="btn-mini" href="" data-atualizar>Atualizar</a>
+    <span class="ao-vivo-hora" data-hora>Atualizado às ${clockFmt.format(new Date(now))}</span>
+    <label class="ao-vivo-sozinho" data-sozinho hidden><input type="checkbox" checked> Atualizar sozinho</label>
+    <span class="ao-vivo-erro" data-erro role="alert" hidden>Não foi possível atualizar. Recarregue a página.</span>
+  </div>`;
 }
 
 /** Domínio do site a partir das origens permitidas (a primeira https:// que não é a página de teste). */
@@ -633,7 +652,7 @@ export function testCodeWarning(c: ClientDetail): H | string {
 }
 
 export function clientShell(v: ClientView, title: string, body: H): H {
-  return shell(`${title}: ${v.client.name}`, v.nav, html`${clientHead(v)}${banner(v.flash)}${body}`);
+  return shell(`${title}: ${v.client.name}`, v.nav, html`${clientHead(v)}${banner(v.flash)}${body}<script src="${AO_VIVO_JS_PATH}" defer></script>`);
 }
 
 /** "Zona de perigo" (excluir cliente), no fim do Acompanhamento. */

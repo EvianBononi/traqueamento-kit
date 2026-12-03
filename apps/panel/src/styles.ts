@@ -122,6 +122,12 @@ export const PANEL_CSS = `${[400, 500, 600, 700].map(font).join('\n')}
 .app .signal-text { display: flex; align-items: center; gap: 8px; font-weight: 500; color: var(--ink); }
 .app .signal-text.is-failed { color: var(--failed); }
 .app .signal-text.is-idle { color: var(--muted); font-weight: 400; }
+.app .signal-live { display: contents; }
+.app .ao-vivo { margin-left: auto; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; font-size: 13px; color: var(--muted); }
+.app .ao-vivo [hidden] { display: none !important; }
+.app .ao-vivo-sozinho { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
+.app .ao-vivo-sozinho input { margin: 0; accent-color: var(--signal-deep); }
+.app .ao-vivo-erro { color: var(--failed); font-weight: 500; }
 
 /* ---------- Superfície e seções ---------- */
 .app .surface { margin-top: 28px; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 4px 28px; }

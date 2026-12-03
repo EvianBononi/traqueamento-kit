@@ -7,6 +7,7 @@
 import type { Context, Hono } from 'hono';
 import { html, raw } from 'hono/html';
 import { activeKinds, eventDisplayName, VISIT_KEY, type PlatformKind } from '@tk/admin';
+import { AO_VIVO_JS, AO_VIVO_JS_PATH } from './ao-vivo-js';
 import type { ClientDetail, Deps, Env, RecentEvent } from './deps';
 import { canTest, clientSites, dangerZone, messagePage, SECTION_PAGES, sectionHref, testCodeWarning, type ClientView, type DetailErrors, type Flash, type NavCtx } from './views';
 
@@ -499,7 +500,7 @@ function firstSteps(c: ClientDetail): H {
 
 export function acompanhamentoBody(x: Ctx): H {
   const base = sectionHref(x.client.id, 'acompanhamento');
-  return html`<div class="acomp">${SPRITE}
+  return html`<div class="acomp" data-ao-vivo="acompanhamento">${SPRITE}
 ${x.events.length === 0 ? firstSteps(x.client) : ''}${testCodeWarning(x.client)}
 <div class="plat-top"><div><h2>Acompanhamento</h2><p class="lead">O que chegou do site e para onde foi. Se algo falhar, aparece aqui.</p></div></div>
 ${filters(base, x.period, x.selected)}
@@ -534,6 +535,13 @@ export function mountAcompanhamento(
   o: { now: () => number; loadNav: (c: C, at: NavCtx['at']) => Promise<{ nav: NavCtx }>; testOrigin: (env: Env) => string },
 ): { show: (c: C, client: ClientDetail, errors: DetailErrors) => Promise<Response> } {
   const clientNotFound = (c: C) => c.html(messagePage('Cliente não encontrado', 'Ele pode ter sido excluído.', true), 404);
+
+  // JS do "ao vivo" (Sinal e Acompanhamento): só para quem está logado, como as telas que o usam.
+  app.get(AO_VIVO_JS_PATH, (c) => {
+    c.header('Content-Type', 'application/javascript; charset=utf-8');
+    c.header('Cache-Control', 'private, max-age=300');
+    return c.body(AO_VIVO_JS);
+  });
 
   /** Monta a tela (sempre com o client_id da URL, já validado). `errors.delete` = erro do Excluir cliente (422). */
   async function render(c: C, id: string, known: ClientDetail | null, errors: DetailErrors): Promise<Response> {

@@ -56,7 +56,7 @@ Roteiro:
 
 3. Peça para eu abrir o site em uma aba anônima, sem bloqueador, e fazer uma ação de cada vez: abrir uma página, enviar o formulário (com um e-mail meu), clicar no WhatsApp, abrir a página de obrigado. Atenção: essas ações são eventos de verdade e contam nas plataformas, com ou sem código de teste. Para testar sem misturar com campanhas, use um Pixel só de teste.
 
-4. Depois de cada ação, peça para eu atualizar "Acompanhamento" e ler a linha nova em "Últimos eventos": Hora, Evento, Página e a palavra em cada coluna de plataforma. Interprete para mim:
+4. Depois de cada ação, peça para eu olhar "Acompanhamento" (a tela se atualiza sozinha a cada 15 segundos; para ver na hora, clicar em "Atualizar", ao lado do Sinal no topo) e ler a linha nova em "Últimos eventos": Hora, Evento, Página e a palavra em cada coluna de plataforma. Interprete para mim:
    - Meta "aceito": certo. É a resposta da própria Meta.
    - GA4, Google Ads, OpenAI "disparou" ou "pelo navegador": certo. Essas plataformas recebem pelo navegador.
    - GA4 "automático" e Google Ads "remarketing" na Visita: certo.

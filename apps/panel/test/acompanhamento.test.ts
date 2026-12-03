@@ -426,3 +426,39 @@ describe('Acompanhamento: regras', () => {
     expect(String(platformCell({ ...e, meta: 'failed', metaCount: { total: 2, failed: 1 } }, 'meta'))).toContain('1 de 2 falhou');
   });
 });
+
+describe('Acompanhamento: ao vivo', () => {
+  it('Sinal e Acompanhamento marcados com data-ao-vivo; "Atualizar" é um link para a própria página', async () => {
+    const res = await setup().get(`${PAGE}?p=30d&e=agendamento`);
+    expect(res.status).toBe(200);
+    const body = await res.text();
+    expect(body).toContain('<div class="signal-live" data-ao-vivo="sinal">');
+    expect(body).toContain('<div class="acomp" data-ao-vivo="acompanhamento">');
+    expect(body).toContain('<a class="btn-mini" href="" data-atualizar>Atualizar</a>');
+    // Hora em Brasília; o interruptor e o aviso de erro só aparecem com JS.
+    expect(body).toContain('Atualizado às 09:02:05');
+    expect(body).toMatch(/<label class="ao-vivo-sozinho" data-sozinho hidden><input type="checkbox" checked> Atualizar sozinho<\/label>/);
+    expect(body).toMatch(/data-erro role="alert" hidden>Não foi possível atualizar\. Recarregue a página\.</);
+    // O conteúdo continua o mesmo sem JS (filtros, abas, tabela).
+    expect(body).toMatch(/aria-current="page">30 dias</);
+    expect(body).toContain('Últimos eventos');
+  });
+
+  it('o JS vem de /ao-vivo.js (sem script inline; CSP igual) e é servido como JavaScript', async () => {
+    const { get } = setup();
+    const page = await get(PAGE);
+    const body = await page.text();
+    expect(body).toContain('<script src="/ao-vivo.js" defer></script>');
+    for (const tag of body.match(/<script\b[^>]*>/g) ?? []) expect(tag).toMatch(/\bsrc="/);
+    expect(page.headers.get('content-security-policy')).toContain("script-src 'self';");
+    expect(page.headers.get('content-security-policy')).toContain("connect-src 'self'");
+    const js = await get('/ao-vivo.js');
+    expect(js.status).toBe(200);
+    expect(js.headers.get('content-type')).toBe('application/javascript; charset=utf-8');
+    const src = await js.text();
+    expect(() => new Function(src)).not.toThrow(); // sintaxe válida
+    for (const s of ['data-ao-vivo', 'visibilitychange', 'localStorage', "redirect: 'manual'", 'details[open]', '15000']) expect(src).toContain(s);
+    // Sem sessão o JS não é servido.
+    expect((await get('/ao-vivo.js', 'NADA')).status).toBe(302);
+  });
+});
