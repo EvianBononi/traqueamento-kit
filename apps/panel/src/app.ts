@@ -110,6 +110,7 @@ const tooLong = (n: number) => `Use no máximo ${n} caracteres.`;
 const OK_MESSAGES: Record<string, (version: string) => string> = {
   criado: () => 'Cliente criado e publicado.',
   meta: (v) => `Pixel da Meta salvo e ${v} publicada. Chega ao site em até 1 minuto.`,
+  'meta-token': (v) => `Token novo salvo. ${v[0]?.toUpperCase()}${v.slice(1)} publicada. Chega ao site em até 1 minuto.`,
   ga4: (v) => `Google Analytics 4 salvo e ${v} publicada. Chega ao site em até 1 minuto.`,
   ads: (v) => `Google Ads salvo e ${v} publicada. Chega ao site em até 1 minuto.`,
   openai: (v) => `OpenAI Ads salvo e ${v} publicada. Chega ao site em até 1 minuto.`,
@@ -708,7 +709,8 @@ export function createApp(makeDeps: (env: Env) => Deps, opts: { now?: () => numb
     if (f.tooLong) return back(tooLong(MAX_FIELD));
     const res = await c.var.deps.admin.updatePlatform({ clientId: client.id, id: platform.id, label: f.label, fields: f.fields });
     if (!res.ok) return back(res.message);
-    return republish(c, client, FLASH[res.kind], `p-${platform.id}`, { renames: res.renames });
+    const msg = res.kind === 'meta' && f.fields.token?.trim() ? 'meta-token' : FLASH[res.kind];
+    return republish(c, client, msg, `p-${platform.id}`, { renames: res.renames });
   });
 
   app.post('/clientes/:id/plataformas/:pid/remover', async (c) => {

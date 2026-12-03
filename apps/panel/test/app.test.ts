@@ -41,7 +41,7 @@ const PLATFORMS: ClientPlatform[] = [
     ],
   },
 ];
-const META2: ClientPlatform = { id: META2_ID, kind: 'meta', label: 'Pixel de contingência', enabled: true, pixelId: '111222333444555', tokenHint: 'EAA…9xQ2', testEventCode: null };
+const META2: ClientPlatform = { id: META2_ID, kind: 'meta', label: 'Pixel de contingência', enabled: true, pixelId: '111222333444555', tokenHint: 'EAA…9xQ2', testEventCode: null, tokenSavedAt: '2026-12-03T18:58:00.000Z' };
 const OPENAI: ClientPlatform = { id: OAI_ID, kind: 'openai', label: null, enabled: true, pixelId: 'oai_pixel_123' };
 
 /** Eventos publicados: os 3 padrão (Lead com a conversão "Lead") e um personalizado do dataLayer. */
@@ -713,8 +713,9 @@ describe('Plataformas', () => {
     for (const logo of ['meta', 'googleanalytics', 'googleads', 'openai']) expect(body).toContain(`src="/vendor/logos/${logo}.svg"`);
     expect(body).toContain('Meta <span class="det">· Pixel principal</span>');
     expect(body).toContain('Meta <span class="det">· Pixel de contingência</span>');
+    // Sem a data (token antigo): só a dica. Com a data: quando foi salvo, no horário de Brasília.
     expect(body).toContain('Pixel 1234567890 · token EAA…7777 · código de teste TEST42');
-    expect(body).toContain('Pixel 111222333444555 · token EAA…9xQ2');
+    expect(body).toContain('Pixel 111222333444555 · token EAA…9xQ2 · salvo em 03/12 às 15:58');
     expect(body).toContain('ID de métricas G-ABC1234 · chave secreta …9z8y');
     expect(body).toContain('ID de conversão AW-123456789');
     expect(body).toContain('OpenAI Ads');
@@ -847,6 +848,16 @@ describe('Plataformas', () => {
     expect(badBody).toContain('começa com G-');
     expect(badBody).not.toContain(GA4_SECRET);
     expect(calls.publish).toHaveLength(1);
+  });
+
+  it('salvar token novo da Meta: a mensagem diz "Token novo salvo."; sem token, a mensagem de sempre', async () => {
+    const { post } = setup();
+    const res = await post(`${P}/${META_ID}`, { label: 'Pixel principal', pixelId: '1234567890', token: TOKEN, testEventCode: '' });
+    expect(res.headers.get('location')).toBe(`${P}?msg=meta-token&v=4#p-${META_ID}`);
+    const page = await (await setup().req(`${P}?msg=meta-token&v=4`, authed)).text();
+    expect(page).toContain('Token novo salvo. Versão 4 publicada. Chega ao site em até 1 minuto.');
+    const keep = await post(`${P}/${META_ID}`, { label: 'Pixel principal', pixelId: '1234567890', token: '  ', testEventCode: '' });
+    expect(keep.headers.get('location')).toBe(`${P}?msg=meta&v=4#p-${META_ID}`);
   });
 
   it('remover: republica; o último pixel da Meta não sai (mensagem no cartão)', async () => {

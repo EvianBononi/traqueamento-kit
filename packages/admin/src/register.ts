@@ -24,6 +24,7 @@ export async function registerClient(
   db: SeedDb,
   input: SeedInput,
   newId: () => string = () => crypto.randomUUID(),
+  now: () => Date = () => new Date(),
 ): Promise<RegisterResult> {
   const clientId = newId();
   const destinationId = newId();
@@ -48,7 +49,7 @@ export async function registerClient(
     ['cadastrar o hostname', () => db.from('client_hostnames').insert({ hostname: input.hostname, client_id: clientId, mode: input.mode, allowed_origins: input.allowedOrigins })],
   ];
   if (pixelId) {
-    const publicConfig: Record<string, unknown> = { pixel_id: pixelId, token_hint: maskToken(token) };
+    const publicConfig: Record<string, unknown> = { pixel_id: pixelId, token_hint: maskToken(token), token_saved_at: now().toISOString() };
     if (input.testEventCode) publicConfig.test_event_code = input.testEventCode;
     steps.push(
       ['cadastrar o destino Meta', () => db.from('destinations').insert({ id: destinationId, client_id: clientId, kind: 'meta', label: 'Meta', public_config: publicConfig, enabled: true })],

@@ -222,28 +222,41 @@ function fakeFetch(res: Response | Error) {
 }
 
 describe('testMetaConnection', () => {
-  it('ok: consulta o Pixel no Graph com o token e devolve o nome', async () => {
-    const f = fakeFetch(Response.json({ id: '1111111111', name: 'Pixel da Clínica' }));
-    const res = await testMetaConnection(f.fn, { pixelId: '1111111111', token: TOKEN });
-    expect(res).toEqual({ ok: true, message: 'Conexão com a Meta OK: Pixel “Pixel da Clínica” encontrado.' });
+  it('ok: confere só o token em /me (no cabeçalho, nunca na URL), sem afirmar nada do Pixel', async () => {
+    const f = fakeFetch(Response.json({ id: '9876543210' }));
+    const res = await testMetaConnection(f.fn, { token: TOKEN });
+    expect(res).toEqual({
+      ok: true,
+      message: 'Token aceito pela Meta. A confirmação final vem quando chegar o primeiro evento: abra o site e confira em Acompanhamento.',
+    });
     const u = new URL(f.calls[0]?.url ?? '');
-    expect(u.origin + u.pathname).toBe('https://graph.facebook.com/v24.0/1111111111');
-    expect(u.searchParams.get('fields')).toBe('id,name');
+    expect(u.origin + u.pathname).toBe('https://graph.facebook.com/v24.0/me');
+    expect(u.searchParams.get('fields')).toBe('id');
     expect(u.searchParams.has('access_token')).toBe(false);
     expect(f.calls[0]?.url).not.toContain(TOKEN);
     expect(new Headers(f.calls[0]?.init?.headers).get('authorization')).toBe(`Bearer ${TOKEN}`);
   });
-  it('token recusado: mensagem simples, sem o token nem o corpo da Meta', async () => {
+  it('código 190: token recusado, sem o token nem o corpo da Meta', async () => {
     const f = fakeFetch(Response.json({ error: { message: `Invalid OAuth ${TOKEN}`, code: 190 } }, { status: 400 }));
-    const res = await testMetaConnection(f.fn, { pixelId: '1111111111', token: TOKEN });
-    expect(res.ok).toBe(false);
-    expect(res.message).toContain('token');
+    const res = await testMetaConnection(f.fn, { token: TOKEN });
+    expect(res).toEqual({ ok: false, message: 'A Meta recusou o token. Gere um novo token e salve de novo.' });
     expect(JSON.stringify(res)).not.toContain(TOKEN);
   });
-  it('rede fora do ar', async () => {
-    const res = await testMetaConnection(fakeFetch(new Error(TOKEN)).fn, { pixelId: '1111111111', token: TOKEN });
-    expect(res.ok).toBe(false);
-    expect(JSON.stringify(res)).not.toContain(TOKEN);
+  it('401 também é token recusado', async () => {
+    const res = await testMetaConnection(fakeFetch(new Response('nao autorizado', { status: 401 })).fn, { token: TOKEN });
+    expect(res.message).toBe('A Meta recusou o token. Gere um novo token e salve de novo.');
+  });
+  it('outras falhas (permissão, 500, rede fora): mensagem neutra, nunca "Pixel não existe"', async () => {
+    const neutral = 'Não foi possível confirmar agora. Abra o site e confira em Acompanhamento.';
+    for (const r of [
+      Response.json({ error: { message: 'Unsupported get request', code: 100 } }, { status: 400 }),
+      Response.json({ error: { message: 'Missing permissions', code: 200 } }, { status: 403 }),
+      new Response('erro', { status: 500 }),
+      new Error(TOKEN),
+    ]) {
+      const res = await testMetaConnection(fakeFetch(r).fn, { token: TOKEN });
+      expect(res).toEqual({ ok: false, message: neutral });
+    }
   });
 });
 

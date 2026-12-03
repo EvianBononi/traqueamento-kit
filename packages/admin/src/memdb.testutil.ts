@@ -4,7 +4,7 @@ import type { AdminDb, FilterQuery, SelectQuery, SelectResult } from './index';
 export type Row = Record<string, unknown>;
 export type Call = { op: string; table?: string; row?: unknown; filters?: unknown; fn?: string; args?: unknown };
 
-/** Banco falso em memória: select com eq/order/limit, insert, update/delete com eq e rpc. */
+/** Banco falso em memória: select com eq/gte/order/limit, insert, update/delete com eq e rpc. */
 export function memDb(tables: Record<string, Row[]>, failAt?: string, rpcData: Record<string, unknown> = {}) {
   const calls: Call[] = [];
   const err = (key: string) => (failAt === key ? { message: `falha ${key} SEGREDO-NAO-VAZAR` } : null);
@@ -31,14 +31,16 @@ export function memDb(tables: Record<string, Row[]>, failAt?: string, rpcData: R
       return {
         select() {
           const filters: Array<[string, unknown]> = [];
+          const atLeast: Array<[string, unknown]> = [];
           let order: { col: string; asc: boolean } | null = null;
           let max = Infinity;
           const run = (): Promise<SelectResult> => {
             calls.push({ op: 'select', table, filters: [...filters] });
-            let out = rows.filter((r) => filters.every(([c, v]) => r[c] === v));
+            let out = rows.filter((r) => filters.every(([c, v]) => r[c] === v) && atLeast.every(([c, v]) => (r[c] as string) >= (v as string)));
             if (order) {
               const { col, asc } = order;
-              out = [...out].sort((a, b) => ((a[col] as number) - (b[col] as number)) * (asc ? 1 : -1));
+              const cmp = (x: unknown, y: unknown) => (typeof x === 'number' && typeof y === 'number' ? x - y : String(x) < String(y) ? -1 : String(x) > String(y) ? 1 : 0);
+              out = [...out].sort((a, b) => cmp(a[col], b[col]) * (asc ? 1 : -1));
             }
             out = out.slice(0, max).map((r) => structuredClone(r));
             const e = err(`select:${table}`);
@@ -47,6 +49,10 @@ export function memDb(tables: Record<string, Row[]>, failAt?: string, rpcData: R
           const q: SelectQuery = {
             eq(c, v) {
               filters.push([c, v]);
+              return q;
+            },
+            gte(c, v) {
+              atLeast.push([c, v]);
               return q;
             },
             order(c, o) {

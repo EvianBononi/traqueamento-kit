@@ -6,7 +6,7 @@
  */
 import type { Context, Hono } from 'hono';
 import { html, raw } from 'hono/html';
-import { activeKinds, eventDisplayName, VISIT_KEY, type PlatformKind } from '@tk/admin';
+import { activeKinds, eventDisplayName, explainFailure, VISIT_KEY, type PlatformKind } from '@tk/admin';
 import { AO_VIVO_JS, AO_VIVO_JS_PATH } from './ao-vivo-js';
 import type { ClientDetail, Deps, Env, RecentEvent } from './deps';
 import { canTest, clientSites, dangerZone, messagePage, SECTION_PAGES, sectionHref, testCodeWarning, type ClientView, type DetailErrors, type Flash, type NavCtx } from './views';
@@ -285,37 +285,8 @@ export function platformCell(e: RecentEvent, kind: PlatformKind, client?: Client
 
 // ---------- Erros: explicação simples ----------
 
-/** O que a plataforma disse (em português, quando conhecido) e o que fazer. Mensagem original: até 200 caracteres. */
-export function explainFailure(f: Pick<Failure, 'kind' | 'message' | 'lastStatus'>): { said: string; todo: string } {
-  let msg = f.message;
-  let code: number | null = null;
-  try {
-    const j = JSON.parse(f.message) as { error?: { message?: unknown; code?: unknown } };
-    if (typeof j.error?.message === 'string') msg = j.error.message;
-    if (typeof j.error?.code === 'number') code = j.error.code;
-  } catch {
-    const m = /"code"\s*:\s*(\d+)/.exec(f.message);
-    if (m) code = Number(m[1]);
-  }
-  const low = f.message.toLowerCase();
-  if (f.kind === 'meta') {
-    if (code === 190 || low.includes('expired') || low.includes('invalid oauth')) {
-      return { said: 'token expirado ou inválido', todo: 'Gere um token novo no Gerenciador de Eventos e atualize em Plataformas.' };
-    }
-    if (code === 200 || code === 10 || low.includes('permission')) {
-      return { said: 'o token não tem permissão para este pixel', todo: 'Gere um token com acesso a este pixel e atualize em Plataformas.' };
-    }
-    if (low.includes('does not exist') || low.includes('invalid pixel')) {
-      return { said: 'o ID do Pixel não existe ou foi digitado errado', todo: 'Confira o ID do Pixel em Plataformas.' };
-    }
-  }
-  // GA4: só é problema de chave quando o Google recusa a credencial; o resto mostra a mensagem original.
-  if (f.kind === 'ga4' && (f.lastStatus === 401 || f.lastStatus === 403 || /api[_ ]secret|unauthorized|unauthenticated|forbidden|permission/.test(low))) {
-    return { said: 'a chave secreta do GA4 foi recusada', todo: 'Crie uma chave secreta nova no GA4 e atualize em Plataformas.' };
-  }
-  const original = msg.trim().slice(0, 200) || (f.lastStatus ? `erro ${f.lastStatus}` : 'erro sem detalhes');
-  return { said: original, todo: '' };
-}
+/** Mesma explicação usada no "Testar conexão" da Meta (fica em @tk/admin). */
+export { explainFailure };
 
 // ---------- Página ----------
 

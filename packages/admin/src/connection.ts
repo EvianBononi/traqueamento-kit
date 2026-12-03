@@ -25,24 +25,58 @@ async function json(res: Response): Promise<Record<string, unknown> | null> {
   }
 }
 
-/** GET /<pixel_id>?fields=id,name com o token da API de Conversões (Authorization: Bearer). */
-export async function testMetaConnection(fetchFn: typeof fetch, input: { pixelId: string; token: string }): Promise<CheckResult> {
-  const url = new URL(`https://graph.facebook.com/${META_GRAPH_VERSION}/${encodeURIComponent(input.pixelId)}`);
-  url.searchParams.set('fields', 'id,name');
+/**
+ * Só o token, com GET /me?fields=id (Authorization: Bearer). O token gerado no Gerenciador de Eventos
+ * (API de Conversões) costuma não ter permissão de LER o objeto do Pixel, então ler o Pixel daria erro
+ * mesmo com tudo funcionando; a confirmação do Pixel vem das entregas (`checkPlatform`).
+ */
+export async function testMetaConnection(fetchFn: typeof fetch, input: { token: string }): Promise<CheckResult> {
+  const url = new URL(`https://graph.facebook.com/${META_GRAPH_VERSION}/me`);
+  url.searchParams.set('fields', 'id');
   // Token no cabeçalho, nunca na URL (URLs vão parar em logs).
   const res = await get(fetchFn, url.toString(), { headers: { authorization: `Bearer ${input.token}` } });
-  if (!res) return { ok: false, message: 'Não foi possível falar com a Meta agora. Tente de novo em instantes.' };
-  const body = await json(res);
-  if (res.ok && body && String(body.id) === input.pixelId) {
-    const name = typeof body.name === 'string' && body.name !== '' ? `“${body.name.slice(0, 80)}”` : input.pixelId;
-    return { ok: true, message: `Conexão com a Meta OK: Pixel ${name} encontrado.` };
+  const body = res ? await json(res) : null;
+  if (res?.ok && body && (typeof body.id === 'string' || typeof body.id === 'number')) {
+    return { ok: true, message: 'Token aceito pela Meta. A confirmação final vem quando chegar o primeiro evento: abra o site e confira em Acompanhamento.' };
   }
   const code = body && typeof body.error === 'object' && body.error ? (body.error as Record<string, unknown>).code : undefined;
-  if (code === 190) return { ok: false, message: 'A Meta recusou o token. Gere um novo token e salve de novo.' };
-  return {
-    ok: false,
-    message: 'A Meta não encontrou este Pixel com este token. Confira o ID do Pixel e se o token foi gerado nesse mesmo conjunto de dados.',
-  };
+  if (res && (code === 190 || res.status === 401)) return { ok: false, message: 'A Meta recusou o token. Gere um novo token e salve de novo.' };
+  return { ok: false, message: 'Não foi possível confirmar agora. Abra o site e confira em Acompanhamento.' };
+}
+
+/**
+ * Erro de entrega guardado (`deliveries.error_body`) em português: o que a plataforma disse e o que fazer.
+ * Usado pelo Acompanhamento e pelo "Testar conexão". Mensagem original: até 200 caracteres.
+ */
+export function explainFailure(f: { kind: string; message: string; lastStatus: number | null }): { said: string; todo: string } {
+  let msg = f.message;
+  let code: number | null = null;
+  try {
+    const j = JSON.parse(f.message) as { error?: { message?: unknown; code?: unknown } };
+    if (typeof j.error?.message === 'string') msg = j.error.message;
+    if (typeof j.error?.code === 'number') code = j.error.code;
+  } catch {
+    const m = /"code"\s*:\s*(\d+)/.exec(f.message);
+    if (m) code = Number(m[1]);
+  }
+  const low = f.message.toLowerCase();
+  if (f.kind === 'meta') {
+    if (code === 190 || low.includes('expired') || low.includes('invalid oauth')) {
+      return { said: 'token expirado ou inválido', todo: 'Gere um token novo no Gerenciador de Eventos e atualize em Plataformas.' };
+    }
+    if (code === 200 || code === 10 || low.includes('permission')) {
+      return { said: 'o token não tem permissão para este pixel', todo: 'Gere um token com acesso a este pixel e atualize em Plataformas.' };
+    }
+    if (low.includes('does not exist') || low.includes('invalid pixel')) {
+      return { said: 'o ID do Pixel não existe ou foi digitado errado', todo: 'Confira o ID do Pixel em Plataformas.' };
+    }
+  }
+  // GA4: só é problema de chave quando o Google recusa a credencial; o resto mostra a mensagem original.
+  if (f.kind === 'ga4' && (f.lastStatus === 401 || f.lastStatus === 403 || /api[_ ]secret|unauthorized|unauthenticated|forbidden|permission/.test(low))) {
+    return { said: 'a chave secreta do GA4 foi recusada', todo: 'Crie uma chave secreta nova no GA4 e atualize em Plataformas.' };
+  }
+  const original = msg.trim().slice(0, 200) || (f.lastStatus ? `erro ${f.lastStatus}` : 'erro sem detalhes');
+  return { said: original, todo: '' };
 }
 
 /**

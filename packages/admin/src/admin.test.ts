@@ -214,8 +214,8 @@ describe('registerClient', () => {
 
   it('sem código de teste, public_config não leva test_event_code', async () => {
     const { db, calls } = fakeDb();
-    await registerClient(db, { ...input, testEventCode: undefined }, () => ID);
-    expect((calls[2]?.row as { public_config: object }).public_config).toEqual({ pixel_id: '1234567890123456', token_hint: 'EAA…9999' });
+    await registerClient(db, { ...input, testEventCode: undefined }, () => ID, () => new Date('2026-12-03T18:58:00Z'));
+    expect((calls[2]?.row as { public_config: object }).public_config).toEqual({ pixel_id: '1234567890123456', token_hint: 'EAA…9999', token_saved_at: '2026-12-03T18:58:00.000Z' });
   });
 
   it('guarda token_hint mascarado em public_config', async () => {

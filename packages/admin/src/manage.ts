@@ -24,6 +24,7 @@ export interface SelectQuery extends PromiseLike<SelectResult> {
   eq(column: string, value: unknown): SelectQuery;
   order(column: string, options?: { ascending?: boolean }): SelectQuery;
   limit(count: number): SelectQuery;
+  gte(column: string, value: unknown): SelectQuery;
 }
 
 /** update/delete com filtros encadeados (ex.: `.eq('id', x).eq('client_id', y)`). */
@@ -155,13 +156,14 @@ export async function publishNewVersion(
 /**
  * Atualiza o destino Meta do cliente.
  * - `pixelId`: undefined mantém.
- * - `token`: vazio/undefined mantém o segredo atual; preenchido grava no Vault (RPC) e atualiza `token_hint`.
+ * - `token`: vazio/undefined mantém o segredo atual; preenchido grava no Vault (RPC) e atualiza `token_hint` e `token_saved_at`.
  * - `testEventCode`: undefined mantém; vazio remove; preenchido troca.
  * `pixelChanged` avisa que é preciso publicar nova versão (a config do navegador leva o Pixel).
  */
 export async function updateMetaDestination(
   db: AdminDb,
   input: { clientId: string; pixelId?: string | undefined; token?: string | undefined; testEventCode?: string | undefined },
+  now: () => Date = () => new Date(),
 ): Promise<Result<{ pixelChanged: boolean }>> {
   const pixelId = input.pixelId?.trim();
   const token = input.token?.trim() ?? '';
@@ -183,6 +185,7 @@ export async function updateMetaDestination(
       return { ok: false, message: 'Não foi possível guardar o token. Nada foi alterado.' };
     }
     next.token_hint = maskToken(token);
+    next.token_saved_at = now().toISOString();
   }
 
   if (input.testEventCode !== undefined) {

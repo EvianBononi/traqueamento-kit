@@ -136,7 +136,7 @@ describe('createPlatform', () => {
       kind: 'meta',
       label: 'Pixel de contingência',
       enabled: true,
-      public_config: { pixel_id: '2222222222', token_hint: 'EAA…9876', created_at: '2026-12-02T15:00:00.000Z' },
+      public_config: { pixel_id: '2222222222', token_hint: 'EAA…9876', token_saved_at: '2026-12-02T15:00:00.000Z', created_at: '2026-12-02T15:00:00.000Z' },
     });
     expect(calls.find((c) => c.op === 'rpc')).toEqual({ op: 'rpc', fn: 'tk_set_destination_secret', args: { p_destination_id: NEW_ID, p_secret: TOKEN } });
     expect(leaks(t.destinations, TOKEN)).toEqual([]);
@@ -181,12 +181,22 @@ describe('createPlatform', () => {
 });
 
 describe('updatePlatform', () => {
+  it('token novo: troca a dica e grava quando foi salvo (token_saved_at); a tela lê a data', async () => {
+    const { db, tables: t } = memDb(tables());
+    const res = await updatePlatform(db, { clientId: CLIENT, id: META1, label: '', fields: { pixelId: '1111111111', token: TOKEN } }, () => new Date('2026-12-03T18:58:00Z'));
+    expect(res).toEqual({ ok: true, kind: 'meta', renames: [] });
+    expect(t.destinations?.[0]?.public_config).toMatchObject({ token_hint: 'EAA…9876', token_saved_at: '2026-12-03T18:58:00.000Z' });
+    expect(readPlatforms(t.destinations ?? [])[0]).toMatchObject({ kind: 'meta', tokenHint: 'EAA…9876', tokenSavedAt: '2026-12-03T18:58:00.000Z' });
+    expect(leaks(t.destinations, TOKEN)).toEqual([]);
+  });
+
   it('token em branco mantém; código de teste vazio remove; filtra por id E client_id', async () => {
     const { db, calls, tables: t } = memDb(tables());
     const res = await updatePlatform(db, { clientId: CLIENT, id: META1, label: 'Pixel principal', fields: { pixelId: '1111111111', token: '', testEventCode: '' } });
     expect(res).toEqual({ ok: true, kind: 'meta', renames: [] });
     expect(t.destinations?.[0]).toMatchObject({ label: 'Pixel principal', public_config: { pixel_id: '1111111111', token_hint: 'EAA…0000' } });
     expect(t.destinations?.[0]?.public_config).not.toHaveProperty('test_event_code');
+    expect(t.destinations?.[0]?.public_config).not.toHaveProperty('token_saved_at');
     expect(calls.some((c) => c.op === 'rpc')).toBe(false);
     const upd = calls.find((c) => c.op === 'update');
     expect(upd?.filters).toEqual([
@@ -260,21 +270,97 @@ describe('conversões do Google Ads', () => {
 });
 
 describe('checkPlatform', () => {
-  it('lê o segredo do cofre só do destino do cliente e testa com ele', async () => {
-    const { db, calls } = memDb(tables(), undefined, { tk_get_destination_secret: TOKEN });
+  const T_NOW = () => new Date('2026-12-03T18:00:00Z');
+  const delivery = (over: Row): Row => ({ client_id: CLIENT, destination_id: META1, status: 'sent', updated_at: '2026-12-03T17:00:00.000Z', last_status: 200, error_body: null, ...over });
+  const withDeliveries = (list: Row[]): Record<string, Row[]> => ({ ...tables(), deliveries: list });
+  const fetchSpy = () => {
     const seen: string[] = [];
-    const fetchFn = (async (url: string, init?: RequestInit) => {
+    const fn = (async (url: string, init?: RequestInit) => {
       seen.push(`${url} ${new Headers(init?.headers).get('authorization')}`);
-      return new Response(JSON.stringify({ id: '1111111111', name: 'Pixel X' }));
+      return Response.json({ id: '9876543210' });
     }) as typeof fetch;
-    const res = await checkPlatform(db, fetchFn, CLIENT, META1);
+    return { fn, seen };
+  };
+
+  it('com entregas aceitas nas últimas 24 h: Conexão OK com a contagem, sem chamar a Meta nem ler o cofre', async () => {
+    const { db, calls } = memDb(
+      withDeliveries([
+        delivery({}),
+        delivery({ updated_at: '2026-12-03T10:00:00.000Z' }),
+        delivery({ updated_at: '2026-12-02T17:59:00.000Z' }), // mais de 24 h: não conta
+        delivery({ destination_id: META2 }), // outro destino
+        delivery({ client_id: OTHER, destination_id: META1 }), // outro cliente
+        delivery({ status: 'failed', error_body: '{"error":{"code":190}}' }),
+      ]),
+      undefined,
+      { tk_get_destination_secret: TOKEN },
+    );
+    const f = fetchSpy();
+    const res = await checkPlatform(db, f.fn, CLIENT, META1, T_NOW);
+    expect(res).toEqual({ ok: true, message: 'Conexão OK: a Meta aceitou 2 eventos deste Pixel nas últimas 24 horas.' });
+    expect(f.seen).toEqual([]);
+    expect(calls.some((c) => c.op === 'rpc')).toBe(false);
+    const q = calls.find((c) => c.op === 'select' && c.table === 'deliveries');
+    expect(q?.filters).toEqual([
+      ['client_id', CLIENT],
+      ['destination_id', META1],
+      ['status', 'sent'],
+    ]);
+  });
+
+  it('sem entregas aceitas e com falha recente: explica a última falha (como no Acompanhamento)', async () => {
+    const { db } = memDb(
+      withDeliveries([
+        delivery({ status: 'failed', updated_at: '2026-12-03T09:00:00.000Z', last_status: 400, error_body: '{"error":{"message":"Unsupported post request. Object with ID does not exist","code":100}}' }),
+        delivery({ status: 'failed', updated_at: '2026-12-03T17:30:00.000Z', last_status: 400, error_body: '{"error":{"message":"Error validating access token: Session has expired","code":190}}' }),
+      ]),
+      undefined,
+      { tk_get_destination_secret: TOKEN },
+    );
+    const f = fetchSpy();
+    const res = await checkPlatform(db, f.fn, CLIENT, META1, T_NOW);
+    expect(res).toEqual({
+      ok: false,
+      message: 'A Meta recusou os últimos eventos deste Pixel: token expirado ou inválido. Gere um token novo no Gerenciador de Eventos e atualize em Plataformas.',
+    });
+    expect(f.seen).toEqual([]);
+  });
+
+  it('falhas de antes do token novo não contam: confere o token novo na Meta', async () => {
+    const t = withDeliveries([delivery({ status: 'failed', updated_at: '2026-12-03T17:00:00.000Z', error_body: '{"error":{"code":190}}' })]);
+    (t.destinations![0]!.public_config as Row).token_saved_at = '2026-12-03T17:45:00.000Z';
+    const { db } = memDb(t, undefined, { tk_get_destination_secret: TOKEN });
+    const f = fetchSpy();
+    const res = await checkPlatform(db, f.fn, CLIENT, META1, T_NOW);
     expect(res.ok).toBe(true);
+    expect(f.seen).toHaveLength(1);
+  });
+
+  it('nenhum evento ainda: confere só o token em /me, com o segredo do cofre do destino do cliente', async () => {
+    const { db, calls } = memDb(withDeliveries([]), undefined, { tk_get_destination_secret: TOKEN });
+    const f = fetchSpy();
+    const res = await checkPlatform(db, f.fn, CLIENT, META1, T_NOW);
+    expect(res).toEqual({
+      ok: true,
+      message: 'Token aceito pela Meta. A confirmação final vem quando chegar o primeiro evento: abra o site e confira em Acompanhamento.',
+    });
     expect(calls.find((c) => c.op === 'rpc')).toEqual({ op: 'rpc', fn: 'tk_get_destination_secret', args: { p_destination_id: META1 } });
-    expect(seen[0]).toContain(`Bearer ${TOKEN}`);
+    expect(f.seen).toEqual([`https://graph.facebook.com/v24.0/me?fields=id Bearer ${TOKEN}`]);
     expect(leaks(res, TOKEN)).toEqual([]);
-    const other = memDb(tables(), undefined, { tk_get_destination_secret: TOKEN });
-    expect(await checkPlatform(other.db, fetchFn, CLIENT, FOREIGN)).toEqual({ ok: false, message: 'Plataforma não encontrada.' });
-    expect(other.calls.some((c) => c.op === 'rpc')).toBe(false);
+  });
+
+  it('nenhum evento ainda e a Meta responde 190: token recusado', async () => {
+    const { db } = memDb(withDeliveries([]), undefined, { tk_get_destination_secret: TOKEN });
+    const fn = (async () => Response.json({ error: { message: 'Invalid OAuth access token.', code: 190 } }, { status: 400 })) as typeof fetch;
+    expect(await checkPlatform(db, fn, CLIENT, META1, T_NOW)).toEqual({ ok: false, message: 'A Meta recusou o token. Gere um novo token e salve de novo.' });
+  });
+
+  it('destino de outro cliente: não encontrado, sem ler entregas nem o cofre', async () => {
+    const { db, calls } = memDb(withDeliveries([delivery({ client_id: OTHER, destination_id: FOREIGN })]), undefined, { tk_get_destination_secret: TOKEN });
+    const f = fetchSpy();
+    expect(await checkPlatform(db, f.fn, CLIENT, FOREIGN, T_NOW)).toEqual({ ok: false, message: 'Plataforma não encontrada.' });
+    expect(calls.some((c) => c.op === 'rpc' || c.table === 'deliveries')).toBe(false);
+    expect(f.seen).toEqual([]);
   });
 });
 

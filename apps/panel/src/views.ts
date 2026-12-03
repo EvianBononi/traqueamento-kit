@@ -431,7 +431,7 @@ ${hasErrors ? banner({ kind: 'error', text: v.modo === 'ia' ? 'Corrija os campos
   </label>
   <label class="field"><span class="lbl">Token da API de Conversões <span class="opt">(opcional)</span></span>
     <input class="input" type="password" name="token" autocomplete="off" placeholder="EAA..."${invalid(errors.token)}>
-    <span class="help">Fica guardado no cofre do banco. Depois de salvo, só aparecem o início e os 4 últimos caracteres.</span>
+    <span class="help">Fica guardado no cofre do banco. Depois de salvo, só aparecem o início, os 4 últimos caracteres e quando foi salvo.</span>
     ${fieldError(errors.token)}
   </label>
   <label class="field"><span class="lbl">Código de teste <span class="opt">(opcional)</span></span>
@@ -714,10 +714,23 @@ const OK_DOT = raw(
   '<svg class="okdot" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><circle cx="8" cy="8" r="7.25" fill="#0aac23"/><path d="M4.7 8.3l2.2 2.2 4.4-4.7" fill="none" stroke="#fff" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>',
 );
 
+const savedDayFmt = new Intl.DateTimeFormat('pt-BR', { timeZone: 'America/Sao_Paulo', day: '2-digit', month: '2-digit' });
+
+/** "03/12 às 15:58" no horário de Brasília; null se a data não for válida. */
+export function savedAtText(iso: string | null | undefined): string | null {
+  const t = iso ? Date.parse(iso) : NaN;
+  if (Number.isNaN(t)) return null;
+  return `${savedDayFmt.format(t)} às ${shortFmt.format(t)}`;
+}
+
 function platformDetails(p: ClientPlatform): string {
   switch (p.kind) {
-    case 'meta':
-      return [`Pixel ${p.pixelId}`, p.tokenHint ? `token ${p.tokenHint}` : '', p.testEventCode ? `código de teste ${p.testEventCode}` : ''].filter(Boolean).join(' · ');
+    case 'meta': {
+      // Quase todo token da Meta termina igual (…ZDZD): a data de quando foi salvo mostra a troca.
+      const saved = savedAtText(p.tokenSavedAt);
+      const token = p.tokenHint ? `token ${p.tokenHint}${saved ? ` · salvo em ${saved}` : ''}` : '';
+      return [`Pixel ${p.pixelId}`, token, p.testEventCode ? `código de teste ${p.testEventCode}` : ''].filter(Boolean).join(' · ');
+    }
     case 'ga4':
       return [`ID de métricas ${p.measurementId}`, p.secretHint ? `chave secreta ${p.secretHint}` : ''].filter(Boolean).join(' · ');
     case 'google_ads':
@@ -748,7 +761,7 @@ function platformFields(kind: PlatformKind, current: ClientPlatform | null, v: F
     const p = current?.kind === 'meta' ? current : null;
     return html`${name}
 ${field({ name: 'pixelId', label: 'ID do Pixel (conjunto de dados)', value: val('pixelId', p?.pixelId), placeholder: '1234567890123456', mono: true, required: true, max: 20 })}
-${field({ name: 'token', label: 'Token da API de Conversões', type: 'password', placeholder: p?.tokenHint ? `Em branco mantém o atual (${p.tokenHint})` : 'EAA...', required: !p, max: 4096, help: 'Fica guardado no cofre. Depois de salvo, só aparecem o início e os 4 últimos caracteres.' })}
+${field({ name: 'token', label: 'Token da API de Conversões', type: 'password', placeholder: p?.tokenHint ? `Em branco mantém o atual (${p.tokenHint})` : 'EAA...', required: !p, max: 4096, help: 'Fica guardado no cofre. Depois de salvo, só aparecem o início, os 4 últimos caracteres e quando foi salvo.' })}
 ${field({ name: 'testEventCode', label: 'Código de teste', optional: true, value: val('testEventCode', p?.testEventCode), placeholder: 'TEST12345', max: 100, warn: true, help: 'Use só para testar e apague depois. Com ele, os eventos deste pixel aparecem em Testar eventos, no Gerenciador de Eventos, e continuam contando na Meta. Para testar sem misturar com campanhas, use um Pixel só de teste.' })}
 ${whereToFind([
   html`Abra o <b>Gerenciador de Eventos</b> da Meta.`,

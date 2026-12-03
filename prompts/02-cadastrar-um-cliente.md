@@ -54,7 +54,7 @@ Roteiro:
 
 5. (Cadastrar manualmente) Peça para eu clicar em "Criar e publicar". Deve aparecer "Cliente criado e publicado." e a tela "Instalação", com os 3 passos no topo e a linha do script para copiar. Se aparecer erro em algum campo, leia a mensagem comigo e corrija. Por segurança o painel pede o token de novo.
 
-6. Se cadastrei o Pixel, peça para eu abrir a tela "Plataformas" do cliente e clicar em "Testar conexão" no cartão da Meta. O certo é "Conexão com a Meta OK: Pixel <nome> encontrado." Se a Meta recusar, o token foi gerado em outro conjunto de dados ou foi copiado pela metade: gere outro e troque em "Editar".
+6. Se cadastrei o Pixel, peça para eu abrir a tela "Plataformas" do cliente e clicar em "Testar conexão" no cartão da Meta. O certo é "Conexão OK: a Meta aceitou N eventos deste Pixel nas últimas 24 horas." Antes do primeiro evento chegar, o certo é "Token aceito pela Meta." (a confirmação final vem quando o site mandar o primeiro evento: confira em Acompanhamento). Se a Meta recusar o token, ele foi copiado pela metade ou expirou: gere outro no conjunto de dados e troque em "Editar". O cartão mostra "salvo em DD/MM às HH:MM" ao lado do token, para você saber qual está valendo.
 
 7. Pergunte se o cliente tem mais de um Pixel. Se tiver: "+ Adicionar plataforma" > "Meta", preencha "Nome" (ex.: Pixel de contingência), "ID do Pixel (conjunto de dados)" e "Token da API de Conversões", e clique em "Salvar". Cada evento vai para todos os Pixels ativos. O mesmo ID não deve ser cadastrado duas vezes.
 

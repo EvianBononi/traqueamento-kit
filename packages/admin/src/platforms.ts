@@ -4,7 +4,7 @@
  * pelo `client_id` E pelo `id` do destino: o destino de outro cliente simplesmente não existe aqui.
  * Segredos (token da Meta, chave do GA4) só vão ao cofre pela RPC; na tabela fica só a dica mascarada.
  */
-import { testGa4Connection, testMetaConnection, type CheckResult } from './connection';
+import { explainFailure, testGa4Connection, testMetaConnection, type CheckResult } from './connection';
 import type { AdminDb, Result, SelectQuery } from './manage';
 import {
   EVENT_KEYS,
@@ -39,7 +39,7 @@ const DEFAULT_LABELS = new Set(['meta', 'ga4', 'google analytics 4', 'google ads
 
 type Base = { id: string; label: string | null; enabled: boolean };
 export type ClientPlatform =
-  | (Base & { kind: 'meta'; pixelId: string; tokenHint: string | null; testEventCode: string | null })
+  | (Base & { kind: 'meta'; pixelId: string; tokenHint: string | null; testEventCode: string | null; tokenSavedAt?: string | null })
   | (Base & { kind: 'ga4'; measurementId: string; secretHint: string | null })
   | (Base & { kind: 'google_ads'; conversionId: string; conversions: AdsConversion[]; previousIds?: string[] })
   | (Base & { kind: 'openai'; pixelId: string });
@@ -124,7 +124,7 @@ export function readPlatforms(rows: Row[]): ClientPlatform[] {
     let p: ClientPlatform | null = null;
     if (row.kind === 'meta') {
       const pixelId = str(pc.pixel_id);
-      if (pixelId) p = { ...base, kind: 'meta', pixelId, tokenHint: str(pc.token_hint), testEventCode: str(pc.test_event_code) };
+      if (pixelId) p = { ...base, kind: 'meta', pixelId, tokenHint: str(pc.token_hint), testEventCode: str(pc.test_event_code), tokenSavedAt: str(pc.token_saved_at) };
     } else if (row.kind === 'ga4') {
       const measurementId = str(pc.measurement_id);
       if (measurementId) p = { ...base, kind: 'ga4', measurementId, secretHint: str(pc.secret_hint) };
@@ -206,7 +206,7 @@ const NOT_FOUND = 'Plataforma não encontrada.';
 export type PlatformFields = Partial<Record<'pixelId' | 'token' | 'testEventCode' | 'measurementId' | 'apiSecret' | 'conversionId', string>>;
 
 /** Valida os campos e devolve o `public_config` novo e o segredo (se houver) a guardar no cofre. */
-function applyFields(kind: PlatformKind, f: PlatformFields, current: Row | null): Result<{ pc: Row; secret?: string }> {
+function applyFields(kind: PlatformKind, f: PlatformFields, current: Row | null, now: Date): Result<{ pc: Row; secret?: string }> {
   const v = (k: keyof PlatformFields) => (f[k] ?? '').trim();
   const pc: Row = { ...(current ?? {}) };
   if (kind === 'meta') {
@@ -222,7 +222,11 @@ function applyFields(kind: PlatformKind, f: PlatformFields, current: Row | null)
     pc.pixel_id = pixelId;
     if (code) pc.test_event_code = code;
     else delete pc.test_event_code;
-    if (token) pc.token_hint = maskToken(token);
+    if (token) {
+      pc.token_hint = maskToken(token);
+      // Quase todo token da Meta termina igual (…ZDZD): a data mostra que o token foi mesmo trocado.
+      pc.token_saved_at = now.toISOString();
+    }
     return { ok: true, pc, ...(token ? { secret: token } : {}) };
   }
   if (kind === 'ga4') {
@@ -272,7 +276,7 @@ export async function createPlatform(
   const label = input.label.trim();
   const labelErr = validateLabel(label);
   if (labelErr) return { ok: false, message: labelErr };
-  const fields = applyFields(input.kind, input.fields, null);
+  const fields = applyFields(input.kind, input.fields, null, now());
   if (!fields.ok) return fields;
   const existingRows = await rows(db.from('destinations').select(COLUMNS).eq('client_id', input.clientId).eq('kind', input.kind));
   if (existingRows === null) return { ok: false, message: GENERIC };
@@ -304,6 +308,7 @@ export async function createPlatform(
 export async function updatePlatform(
   db: AdminDb,
   input: { clientId: string; id: string; label: string; fields: PlatformFields },
+  now: () => Date = () => new Date(),
 ): Promise<Result<{ kind: PlatformKind; renames: Array<[string, string]> }>> {
   const label = input.label.trim();
   const labelErr = validateLabel(label);
@@ -311,7 +316,7 @@ export async function updatePlatform(
   const found = await findPlatform(db, input.clientId, input.id);
   if (!found) return { ok: false, message: NOT_FOUND };
   const kind = found.platform.kind;
-  const fields = applyFields(kind, input.fields, found.publicConfig);
+  const fields = applyFields(kind, input.fields, found.publicConfig, now());
   if (!fields.ok) return fields;
   const same = await rows(db.from('destinations').select(COLUMNS).eq('client_id', input.clientId).eq('kind', kind));
   if (same === null) return { ok: false, message: GENERIC };
@@ -422,11 +427,59 @@ export async function removeConversion(db: AdminDb, input: { clientId: string; d
 
 // ---------- Testar conexão ----------
 
-/** "Testar conexão" de um cartão (Meta ou GA4) com o que está salvo; o segredo é lido do cofre no servidor. */
-export async function checkPlatform(db: AdminDb, fetchFn: typeof fetch, clientId: string, id: string): Promise<CheckResult> {
+const DAY_MS = 24 * 60 * 60 * 1000;
+/** Teto da contagem (o Supabase devolve no máximo 1000 linhas por consulta). */
+const MAX_SENT_COUNT = 1000;
+
+/**
+ * Entregas deste destino do cliente nas últimas 24 h (ou desde que o token atual foi salvo, se for
+ * mais recente): quantas a Meta aceitou e a última falha. null = erro no banco.
+ */
+async function recentDeliveries(db: AdminDb, clientId: string, p: ClientPlatform & { kind: 'meta' }, now: Date) {
+  const dayAgo = new Date(now.getTime() - DAY_MS).toISOString();
+  const saved = p.tokenSavedAt && !Number.isNaN(Date.parse(p.tokenSavedAt)) ? new Date(p.tokenSavedAt).toISOString() : null;
+  const since = saved && saved > dayAgo ? saved : dayAgo;
+  const base = (cols: string, status: string) =>
+    db.from('deliveries').select(cols).eq('client_id', clientId).eq('destination_id', p.id).eq('status', status).gte('updated_at', since);
+  const sent = await rows(base('id', 'sent').limit(MAX_SENT_COUNT));
+  if (sent === null) return null;
+  if (sent.length > 0) return { sent: sent.length, failure: null };
+  const failed = await rows(base('last_status, error_body, updated_at', 'failed').order('updated_at', { ascending: false }).limit(1));
+  const f = failed?.[0];
+  return { sent: 0, failure: f ? { message: typeof f.error_body === 'string' ? f.error_body : '', lastStatus: typeof f.last_status === 'number' ? f.last_status : null } : null };
+}
+
+/**
+ * "Testar conexão" de um cartão (Meta ou GA4) com o que está salvo; o segredo é lido do cofre no servidor.
+ * Meta: 1) entregas aceitas nas últimas 24 h confirmam tudo (sem chamar a Meta); 2) senão, a última falha
+ * explicada; 3) senão (nenhum evento ainda), só o token é conferido na Meta.
+ */
+export async function checkPlatform(
+  db: AdminDb,
+  fetchFn: typeof fetch,
+  clientId: string,
+  id: string,
+  now: () => Date = () => new Date(),
+): Promise<CheckResult> {
   const found = await findPlatform(db, clientId, id);
   const p = found?.platform;
   if (!p || (p.kind !== 'meta' && p.kind !== 'ga4')) return { ok: false, message: NOT_FOUND };
+  if (p.kind === 'meta') {
+    const d = await recentDeliveries(db, clientId, p, now());
+    if (d && d.sent > 0) {
+      const n = d.sent >= MAX_SENT_COUNT ? `mais de ${MAX_SENT_COUNT.toLocaleString('pt-BR')}` : String(d.sent);
+      return { ok: true, message: `Conexão OK: a Meta aceitou ${n} ${d.sent === 1 ? 'evento' : 'eventos'} deste Pixel nas últimas 24 horas.` };
+    }
+    if (d?.failure) {
+      const ex = explainFailure({ kind: 'meta', ...d.failure });
+      return {
+        ok: false,
+        message: ex.todo
+          ? `A Meta recusou os últimos eventos deste Pixel: ${ex.said}. ${ex.todo}`
+          : `A Meta recusou os últimos eventos deste Pixel: “${ex.said}”. Veja os detalhes em Acompanhamento.`,
+      };
+    }
+  }
   let secret: string | null = null;
   try {
     const { data, error } = await db.rpc('tk_get_destination_secret', { p_destination_id: p.id });
@@ -436,7 +489,7 @@ export async function checkPlatform(db: AdminDb, fetchFn: typeof fetch, clientId
   }
   if (p.kind === 'meta') {
     if (!secret) return { ok: false, message: 'Salve o ID do Pixel e o token antes de testar.' };
-    return testMetaConnection(fetchFn, { pixelId: p.pixelId, token: secret });
+    return testMetaConnection(fetchFn, { token: secret });
   }
   if (!secret) return { ok: false, message: 'Salve o ID de métricas e a chave secreta antes de testar.' };
   return testGa4Connection(fetchFn, { measurementId: p.measurementId, apiSecret: secret });

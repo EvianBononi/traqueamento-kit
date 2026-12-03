@@ -107,11 +107,11 @@ describe('updateMetaDestination', () => {
 
   it('token novo chama o RPC e atualiza o token_hint; o token não vai para a tabela', async () => {
     const { db, calls, tables } = memDb(baseTables());
-    const res = await updateMetaDestination(db, { clientId: CLIENT, pixelId: '2222222222', token: ` ${TOKEN} `, testEventCode: 'TEST1' });
+    const res = await updateMetaDestination(db, { clientId: CLIENT, pixelId: '2222222222', token: ` ${TOKEN} `, testEventCode: 'TEST1' }, () => new Date('2026-12-03T18:58:00Z'));
     expect(res).toEqual({ ok: true, pixelChanged: true });
     const rpc = calls.find((c) => c.op === 'rpc');
     expect(rpc).toEqual({ op: 'rpc', fn: 'tk_set_destination_secret', args: { p_destination_id: DEST, p_secret: TOKEN } });
-    expect(tables.destinations?.[0]?.public_config).toEqual({ pixel_id: '2222222222', token_hint: 'EAA…4321', test_event_code: 'TEST1' });
+    expect(tables.destinations?.[0]?.public_config).toEqual({ pixel_id: '2222222222', token_hint: 'EAA…4321', test_event_code: 'TEST1', token_saved_at: '2026-12-03T18:58:00.000Z' });
     const leaks = calls.filter((c) => c.op !== 'rpc' && JSON.stringify(c).includes(TOKEN));
     expect(leaks).toEqual([]);
   });
