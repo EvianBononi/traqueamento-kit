@@ -265,6 +265,25 @@ describe('republishConfig e as ações do editor', () => {
     expect(tables.clients?.[0]?.published_version).toBe(2);
   });
 
+  it('último Pixel removido: a Meta sai de todos os eventos; o primeiro Pixel de novo volta aos 3 padrão', async () => {
+    const { db: d, tables } = db([GA4], v1(plat({ measurementIds: ['G-ABC1234'] })));
+    expect(await republishConfig(d, { clientId: CLIENT })).toEqual({ ok: true, version: 2 });
+    const out = latest(tables);
+    expect(publishedConfigSchema.safeParse(out).success).toBe(true);
+    expect(out.meta).toBeUndefined();
+    expect(out.events.some((e) => e.destinations.meta)).toBe(false);
+    expect(out.events[1]?.destinations).toEqual({ ga4: { enabled: true, event_name: 'generate_lead' } });
+    tables.destinations!.push(structuredClone(META));
+    expect(await republishConfig(d, { clientId: CLIENT })).toEqual({ ok: true, version: 3 });
+    expect(latest(tables).events.map((e) => e.destinations.meta?.event_name)).toEqual(['PageView', 'Lead', 'Contact']);
+  });
+
+  it('cliente sem nenhuma plataforma: publica (eventos sem destino)', async () => {
+    const { db: d, tables } = db([], v1(plat({ metaPixelIds: [] })));
+    expect(await republishConfig(d, { clientId: CLIENT })).toEqual({ ok: true, version: 2 });
+    expect(latest(tables).events.map((e) => e.destinations)).toEqual([{}, {}, {}]);
+  });
+
   it('criar: chave do nome, fica no fim, conta no máximo 30, tudo publicado', async () => {
     const { db: d, tables } = db([META, GA4, ADS, OPENAI], v1(plat()));
     const ev = parseEventForm({ name: 'Agendamento', trigger: 'element', element_selector: '#agendar', to_meta: '1', meta_event: 'Schedule', to_google_ads: '1', ads_send_to: 'AW-123456789/AgdLbl' }, CTX);

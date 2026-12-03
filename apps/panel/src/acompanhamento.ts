@@ -8,7 +8,7 @@ import type { Context, Hono } from 'hono';
 import { html, raw } from 'hono/html';
 import { activeKinds, eventDisplayName, VISIT_KEY, type PlatformKind } from '@tk/admin';
 import type { ClientDetail, Deps, Env, RecentEvent } from './deps';
-import { clientSites, dangerZone, messagePage, SECTION_PAGES, sectionHref, testCodeWarning, type ClientView, type DetailErrors, type Flash, type NavCtx } from './views';
+import { canTest, clientSites, dangerZone, messagePage, SECTION_PAGES, sectionHref, testCodeWarning, type ClientView, type DetailErrors, type Flash, type NavCtx } from './views';
 
 type H = ReturnType<typeof html>;
 type AppEnv = { Bindings: Env; Variables: { deps: Deps; accessToken: string; email: string } };
@@ -338,7 +338,7 @@ function tiles(x: Ctx): H {
   return html`<div class="tiles">${keys.map(
     (k) => html`<div class="stat"><div class="v">${fmt(total(k))}</div><div class="r">${pluralName(client, k)}</div></div>`,
   )}</div>
-${empty ? html`<p class="vazio">Nenhum evento neste período. Instale a linha do script${client.testEventCode ? ' ou use Testar agora' : ' no site do cliente'}.</p>` : ''}`;
+${empty ? html`<p class="vazio">Nenhum evento neste período. Instale a linha do script${canTest(client) ? ' ou use Testar agora' : ' no site do cliente'}.</p>` : ''}`;
 }
 
 function chartCard(x: Ctx): H | string {
@@ -471,7 +471,7 @@ export function pagePath(url: string | undefined, withDomain = false): string {
 function lastEventsCard(x: Ctx): H {
   const { client, events, now } = x;
   const kinds = activeKinds(client.platforms);
-  const multi = clientSites(client).length > 1;
+  const multi = clientSites(client).filter((x) => !x.replaces).length > 1; // endereço novo de uma troca não é outro site
   const today = ymd(now);
   const hora = (iso: string) => {
     const t = Date.parse(iso);

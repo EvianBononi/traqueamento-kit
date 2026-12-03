@@ -93,19 +93,19 @@ No menu da esquerda ficam os **Clientes**. Ao lado de cada nome há uma bolinha:
 | Tela | Para que serve |
 |---|---|
 | **Clientes** | Lista dos clientes e quando chegou o último evento de cada um. |
-| **Novo cliente** | Cadastro com cinco informações: nome, site, ID do Pixel, token da API de Conversões e código de teste (opcional). O botão **Criar e publicar** já deixa o cliente pronto e mostra a linha do script. |
+| **Novo cliente** | Nome e site, e depois uma de duas opções. **Cadastrar manualmente**: ID do Pixel, token da API de Conversões e código de teste, os três opcionais (cliente só com Google deixa em branco); o botão **Criar e publicar** já deixa o cliente pronto e mostra a linha do script. **Configurar com IA: ler o site e sugerir tudo** (com a chave de IA salva): o botão **Criar e analisar** cria o cliente, lê a página inicial do site e mostra as plataformas e os eventos encontrados, para aprovar um por um. |
 | **Plataformas** | Para onde os dados do cliente são enviados. Botão **+ Adicionar plataforma**: Meta, Google Analytics 4, Google Ads e OpenAI Ads. Cada cartão tem **Editar**; Meta e GA4 têm **Testar conexão**. No cartão do Google Ads ficam as **Conversões desta conta**. |
 | **Eventos** | O que é medido no site e para onde cada coisa vai. Nada dispara fora desta lista. Já vem com **Visita**, **Lead** e **Contato pelo WhatsApp**. Botões **+ Novo evento** e **Configurar com IA**. A **Compra** aparece aqui só para consulta: ela vem dos webhooks. |
 | **Acompanhamento** | O que chegou do site e para onde foi. Tem os totais do período (**Hoje**, **7 dias**, **30 dias**), o gráfico por dia, o quadro **Para onde foi**, os **Erros de disparo** (com o botão **Reenviar as falhas**) e os **Últimos eventos**. No fim da tela fica a **Zona de perigo**, para excluir o cliente. |
-| **Instalação** | A linha do script de cada site, com o botão **Copiar linha**, o **+ Adicionar site** e o passo de teste com o botão **Testar agora**. |
+| **Instalação** | A linha do script de cada site, com o botão **Copiar linha**, o **+ Adicionar site**, o **Trocar endereço** de cada site e o passo de teste com o botão **Testar agora**. |
 | **Webhooks** | Os endereços para colar na Hotmart, na Kiwify e no GoHighLevel, com o passo a passo de cada um, e o **Simular compra ou lead** para testar. |
-| **Configurações gerais** | Vale para todos os clientes. Hoje guarda só a **Chave de IA** (da Anthropic), usada pelo botão **Configurar com IA**. É opcional. |
+| **Configurações gerais** | Vale para todos os clientes. Hoje guarda só a **Chave de IA** (da Anthropic), usada pelo botão **Configurar com IA** e pela opção de mesmo nome do **Novo cliente**. É opcional. |
 
 Toda vez que você salva algo em Plataformas ou Eventos, o painel publica uma versão nova da configuração. Ela chega ao site em até 1 minuto. Você não precisa mexer no site de novo.
 
 ## Sobre os testes
 
-Para usar o **Testar agora** e o **Simular compra ou lead**, o Pixel da Meta precisa ter um **código de teste** salvo (ele fica no Gerenciador de Eventos, na aba "Testar eventos"). O código faz os eventos aparecerem em "Testar eventos". Ele **não** tira os eventos das campanhas: eles continuam contando na Meta. Para testar sem misturar com campanhas, use um Pixel só de teste. Os detalhes estão em [`limites-e-avisos.md`](limites-e-avisos.md).
+Se o cliente tem Pixel da Meta, o **Testar agora** e o **Simular compra ou lead** pedem um **código de teste** salvo nele (ele fica no Gerenciador de Eventos, na aba "Testar eventos"). O código faz os eventos aparecerem em "Testar eventos". Ele **não** tira os eventos das campanhas: eles continuam contando na Meta. Cliente sem Pixel usa o **Testar agora** sem código; o **Simular** precisa de um Pixel com código de teste. Em todos os casos o teste é um evento de verdade: conta também no GA4 e no Google Ads do cliente. Para testar sem misturar com campanhas, use plataformas só de teste. Os detalhes estão em [`limites-e-avisos.md`](limites-e-avisos.md).
 
 ## E os dados pessoais?
 

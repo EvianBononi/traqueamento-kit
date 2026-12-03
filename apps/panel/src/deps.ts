@@ -43,7 +43,13 @@ export type ClientSummary = {
 };
 
 /** Um site do cliente (linha de client_hostnames). */
-export type ClientSite = { hostname: string; mode: Mode | null; allowedOrigins: string[] };
+export type ClientSite = {
+  hostname: string;
+  mode: Mode | null;
+  allowedOrigins: string[];
+  /** Troca de endereço pendente: esta linha é o endereço novo do site cujo endereço é `replaces`. */
+  replaces?: string | null;
+};
 
 export type ClientDetail = ClientSummary & {
   /** Origens do site principal (o mais antigo); `hostname` e `mode` também são do principal. */
@@ -144,6 +150,10 @@ export interface AdminPort {
   /** Sites do cliente (Instalação): hostname único entre todos os clientes; o principal não sai. */
   addSite(input: { clientId: string; hostname: string; mode: Mode; allowedOrigins: string[] }): Promise<Result>;
   removeSite(clientId: string, hostname: string): Promise<Result>;
+  /** Trocar endereço: cria o novo (mesmas origens, ligado ao antigo `from`); cancelar apaga o novo; concluir apaga o antigo. */
+  startSwap(input: { clientId: string; from: string; hostname: string; mode: Mode }): Promise<Result>;
+  cancelSwap(clientId: string, from: string): Promise<Result>;
+  finishSwap(clientId: string, from: string): Promise<Result>;
 }
 
 /** `ai`: "Configurar com IA" e a chave de IA (ia.ts). Ausente = telas da IA indisponíveis. */

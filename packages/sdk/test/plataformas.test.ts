@@ -185,3 +185,18 @@ it('modo de teste pula todos os pixels do navegador (Meta, Google e OpenAI)', as
   expect(w.dataLayer).toBeUndefined();
   expect(w.oaiq).toBeUndefined();
 });
+
+describe('sem Pixel da Meta', () => {
+  it('não cria fbq nem carrega o fbevents; os eventos vão ao motor e ao Google', async () => {
+    window.history.replaceState({}, '', '/inscricao');
+    const { meta: _sem, ...cfg } = config();
+    const fetch = motorFetch({ ...cfg, events: cfg.events.map((e) => ({ ...e, destinations: { ...e.destinations, meta: undefined } })) });
+    await loadScript({ fetch, fbq: null });
+    submitLead();
+    await flush();
+    expect(sentEvents(fetch).map((e) => e.key)).toEqual(['page_view', 'lead']);
+    expect((window as Win & { fbq?: unknown }).fbq).toBeUndefined();
+    expect(document.querySelector('script[src*="fbevents"]')).toBeNull();
+    expect(layer()).toContainEqual(['event', 'generate_lead', { send_to: ['G-A', 'G-B'] }]);
+  });
+});

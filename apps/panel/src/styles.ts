@@ -318,6 +318,12 @@ export const PANEL_CSS = `${[400, 500, 600, 700].map(font).join('\n')}
 .app .ia-avisos li + li { margin-top: 4px; }
 .app .ia-resultado ol.steps { margin-top: 4px; }
 .app .ia-resultado ol.steps li { font-size: 14px; }
+/* Novo cliente: "Cadastrar manualmente" ou "Configurar com IA" (sem :has, os dois blocos aparecem; o servidor usa a escolha) */
+.app form:has(input[name=modo][value=ia]:checked) .so-manual, .app form:has(input[name=modo][value=manual]:checked) .so-ia { display: none; }
+.app .mode.off { cursor: default; background: #F6F7FA; }
+.app .so-ia { margin: 16px 0 14px; }
+.app .ia-ordem { margin: 4px 0 14px; padding: 10px 12px; border-radius: 10px; background: #F3EEFF; border: 1px solid #D9CCFB; color: #3B2287; font-size: 14px; }
+.app .painel.ia .ajuda.warn { color: var(--queued); }
 .app .ia-resultado details.where { margin-top: 8px; }
 .app .ia-cab { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-start; gap: 10px; margin-top: 8px; }
 .app .ia-url { display: block; overflow-wrap: anywhere; font-weight: 600; color: var(--ink); }
@@ -514,6 +520,14 @@ export const PANEL_CSS = `${[400, 500, 600, 700].map(font).join('\n')}
 .app .site-cab b { color: var(--ink); font-weight: 600; }
 .app .site .code-line { margin-top: 10px; }
 .app .site details.remover { margin-top: 10px; }
+.app details.troca-form { margin-top: 10px; }
+.app details.troca-form > summary { color: var(--signal-deep); font-weight: 500; font-size: 14px; cursor: pointer; }
+.app details.troca-form form { margin-top: 10px; max-width: 520px; }
+.app details.troca-form ul.modos { margin: 4px 0 0; padding-left: 18px; color: var(--muted); }
+.app .site .troca { margin-top: 12px; padding: 12px 14px; border-radius: 10px; background: var(--signal-soft); border: 1px solid #CDE7E2; overflow-wrap: anywhere; }
+.app .site .troca ol.steps li { padding: 5px 0; font-size: 14px; }
+.app .site .troca ol.steps li::before { background: #fff; color: var(--signal-deep); border: 1px solid #CDE7E2; }
+.app .site .troca form.cancelar { margin-top: 10px; }
 .app details.add-site { margin-top: 14px; }
 .app details.add-site > summary { list-style: none; cursor: pointer; }
 .app details.add-site > summary::-webkit-details-marker { display: none; }

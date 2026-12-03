@@ -2,6 +2,8 @@
 
 **Quando usar:** você quer que o painel leia uma página do site (e, se houver, o Google Tag Manager do cliente) e sugira os eventos, em vez de criar um por um à mão. É opcional: tudo funciona sem isso pelo botão **+ Novo evento**.
 
+Para um cliente que ainda não existe, dá para fazer isso já no cadastro: "Novo cliente" > "Configurar com IA: ler o site e sugerir tudo" > "Criar e analisar". O painel cria o cliente e analisa a página inicial do site; siga este roteiro a partir do passo 6 (veja o [`02-cadastrar-um-cliente.md`](02-cadastrar-um-cliente.md)).
+
 ## O que você vai precisar ter em mãos
 
 - Uma **chave de API da Anthropic** com crédito. Ela se cria em console.anthropic.com > API Keys > Create Key, e o crédito se adiciona em Billing. O uso é cobrado na **sua** conta da Anthropic. Essa chave é diferente da assinatura do Claude Code.

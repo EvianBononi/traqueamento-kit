@@ -1,4 +1,5 @@
 import { Hono, type Context } from 'hono';
+import { bodyLimit } from 'hono/body-limit';
 import { deleteCookie, getCookie, setCookie } from 'hono/cookie';
 import {
   activeKinds,
@@ -15,6 +16,7 @@ import {
   siteMode,
   slugify,
   MAX_SITES,
+  SWAP_GONE,
   validateHostname,
   validateLeadSelector,
   validateLeadPage,
@@ -22,7 +24,6 @@ import {
   validateName,
   validateOrigins,
   validatePixelId,
-  validateToken,
   PLATFORM_KINDS,
   PLATFORMS,
   type Mode,
@@ -35,12 +36,15 @@ import { RateLimiter } from './ratelimit';
 import { SessionCache, tokenExpiry, tokenKey, unverifiedSub } from './session';
 import { mountAcompanhamento } from './acompanhamento';
 import { mountGeral } from './geral';
-import { analysisBack, analysisHref, IA_OK_MESSAGES, mountIa, platformPrefill } from './ia';
+import { analysisBack, analysisHref, formFields, GTM_TOO_BIG, IA_OK_MESSAGES, MAX_UPLOAD_BODY, mountIa, platformPrefill, readCapped, readGtmFile } from './ia';
+import type { GtmSummary } from '@tk/ai';
 import { EVENTOS_JS, EVENTOS_JS_PATH } from './eventos-js';
 import { PANEL_CSS, PANEL_CSS_PATH } from './styles';
 import {
+  canTest,
   clientSites,
   clientsPage,
+  hasMeta,
   type ClientView,
   EMPTY_NEW_CLIENT,
   healthOf,
@@ -51,6 +55,7 @@ import {
   newClientPage,
   SECTION_PAGES,
   sectionHref,
+  SIMULATE_NEEDS_PIXEL,
   testPage,
   TAILWIND_PATH,
   type DetailErrors,
@@ -116,6 +121,9 @@ const OK_MESSAGES: Record<string, (version: string) => string> = {
   'evento-excluido': (v) => `Evento excluído e ${v} publicada. Chega ao site em até 1 minuto.`,
   excluido: () => 'Cliente excluído.',
   'site-removido': () => 'Site removido.',
+  'troca-criada': () => 'Endereço novo criado. O antigo continua funcionando. Siga os passos abaixo do site.',
+  'troca-cancelada': () => 'Troca cancelada. O site continua com o endereço de antes.',
+  'troca-concluida': () => 'Endereço antigo removido. O site agora usa só o endereço novo.',
   ...IA_OK_MESSAGES,
 };
 
@@ -256,10 +264,11 @@ export function createApp(makeDeps: (env: Env) => Deps, opts: { now?: () => numb
     const id = /^\/teste\/([^/]+)$/.exec(path)?.[1] ?? '';
     if (!UUID_RE.test(id)) return gone();
     const client = await makeDeps(c.env).data.getClient(id);
-    // Só com código de teste: sem ele, o Lead de teste iria para a Meta sem a marca de teste.
-    if (!client || !client.hostname || validateHostname(client.hostname) !== null || !client.testEventCode) return gone();
+    // Com Pixel da Meta, só com código de teste: sem ele, o Lead de teste iria para a Meta sem a marca de teste.
+    // Sem Pixel da Meta, abre (nada vai para a Meta).
+    if (!client || !client.hostname || validateHostname(client.hostname) !== null || !canTest(client)) return gone();
     c.header('Content-Security-Policy', testCsp(client.hostname));
-    return c.html(testPage({ name: client.name, hostname: client.hostname }));
+    return c.html(testPage({ name: client.name, hostname: client.hostname, noMeta: !hasMeta(client) }));
   });
 
   // CSRF: todo POST precisa vir da origem configurada do painel.
@@ -423,26 +432,44 @@ export function createApp(makeDeps: (env: Env) => Deps, opts: { now?: () => numb
     return c.html(clientsPage(nav, rows, okFlash(c), now()));
   });
 
-  const newClient = async (c: C, v: NewClientValues, errors: Record<string, string>, flash: Flash, status: 200 | 422) =>
-    c.html(newClientPage((await loadNav(c, { page: 'novo' })).nav, v, errors, flash), status);
+  /** Há chave de IA salva (a opção "Configurar com IA" do Novo cliente fica liberada). Erro do banco = não. */
+  const aiReady = async (c: C) => {
+    try {
+      return Boolean(await c.var.deps.ai?.keyHint());
+    } catch {
+      return false;
+    }
+  };
+  const newClient = async (c: C, v: NewClientValues, errors: Record<string, string>, flash: Flash, status: 200 | 413 | 422) => {
+    const [{ nav }, ready] = await Promise.all([loadNav(c, { page: 'novo' }), aiReady(c)]);
+    return c.html(newClientPage(nav, v, errors, flash, ready), status);
+  };
 
   app.get('/clientes/novo', (c) => newClient(c, EMPTY_NEW_CLIENT, {}, null, 200));
 
   app.post('/clientes/novo', async (c) => {
     const { data, admin } = c.var.deps;
-    const f = await form(c);
+    // Corpo com no máximo o arquivo do GTM e os campos, contado no fluxo.
+    const read = await readCapped(c.req.raw, MAX_UPLOAD_BODY);
+    if (!read.ok) return newClient(c, { ...EMPTY_NEW_CLIENT, modo: 'ia' }, { gtm_file: `${GTM_TOO_BIG} Preencha o formulário de novo.` }, null, 413);
+    const body = await formFields(c.req.url, c.req.raw.headers, read.bytes);
+    const f = (k: string) => (typeof body[k] === 'string' ? (body[k] as string) : '');
+    // O servidor ignora o que não pertence à opção escolhida (sem JS, as duas aparecem).
+    const ia = f('modo') === 'ia';
     const v: NewClientValues = {
       name: f('name').trim(),
       site: f('site').trim(),
-      pixelId: f('pixelId').trim(),
-      testEventCode: f('testEventCode').trim(),
+      pixelId: ia ? '' : f('pixelId').trim(),
+      testEventCode: ia ? '' : f('testEventCode').trim(),
       hostname: f('hostname').trim().toLowerCase(),
       origins: f('origins').trim().toLowerCase(),
       mode: f('mode').trim(),
       leadFormSelector: f('leadFormSelector').trim(),
       leadPageContains: f('leadPageContains').trim(),
+      modo: ia ? 'ia' : 'manual',
+      readGtm: ia ? f('read_gtm') === '1' : true,
     };
-    const token = f('token').trim();
+    const token = ia ? '' : f('token').trim();
     const tOrigin = testOrigin(c.env);
 
     const errors: Record<string, string> = {};
@@ -453,9 +480,13 @@ export function createApp(makeDeps: (env: Env) => Deps, opts: { now?: () => numb
     const site = v.site.length > MAX_SITE ? null : normalizeSite(v.site);
     if (v.site.length > MAX_SITE) errors.site = tooLong(MAX_SITE);
     else if (!site) errors.site = 'Informe o site do cliente, por exemplo cliente.com.br.';
-    check('pixelId', validatePixelId(v.pixelId));
-    check('token', token.length > MAX_TOKEN ? tooLong(MAX_TOKEN) : validateToken(token));
+    // Meta é opcional, mas em par: Pixel e token juntos; código de teste só com Pixel.
+    if (v.pixelId) check('pixelId', validatePixelId(v.pixelId));
+    else if (token) errors.pixelId = 'Informe o ID do Pixel deste token, ou deixe o token em branco.';
+    if (token.length > MAX_TOKEN) errors.token = tooLong(MAX_TOKEN);
+    else if (v.pixelId && !token) errors.token = 'Cole o token da API de Conversões deste Pixel, ou deixe o Pixel em branco.';
     if (v.testEventCode.length > MAX_TEST_CODE) errors.testEventCode = tooLong(MAX_TEST_CODE);
+    else if (v.testEventCode && !v.pixelId) errors.testEventCode = 'O código de teste é do Pixel da Meta: informe o Pixel ou deixe o código em branco.';
     // Configuração avançada: em branco = derivado do site.
     if (v.hostname) check('hostname', validateHostname(v.hostname));
     if (v.origins) check('origins', v.origins.length > MAX_ORIGINS ? tooLong(MAX_ORIGINS) : validateOrigins(v.origins));
@@ -472,7 +503,15 @@ export function createApp(makeDeps: (env: Env) => Deps, opts: { now?: () => numb
       errors[v.hostname ? 'hostname' : 'site'] = `O domínio ${hostname} já está em uso por outro cliente.`;
     }
     if (!errors.name && (await data.slugTaken(slugify(v.name)))) errors.name = 'Já existe um cliente com esse nome.';
-    if (Object.keys(errors).length > 0 || !derived) return newClient(c, v, errors, null, 422);
+    // Opção IA: chave salva e arquivo do GTM válido ANTES de criar o cliente.
+    let gtm: GtmSummary | undefined;
+    if (ia) {
+      if (!(await aiReady(c))) errors.modo = 'Para usar a IA, cole a sua chave em Configurações gerais.';
+      const file = await readGtmFile(body.gtm_file);
+      if (file.ok) gtm = file.gtm;
+      else errors.gtm_file = file.error;
+    }
+    if (Object.keys(errors).length > 0 || !derived || !site) return newClient(c, v, errors, null, 422);
 
     const origins = v.origins ? [...parseOrigins(v.origins), tOrigin] : derived.allowedOrigins;
     const res = await admin.registerClient({
@@ -480,14 +519,16 @@ export function createApp(makeDeps: (env: Env) => Deps, opts: { now?: () => numb
       hostname,
       mode: (v.mode || derived.mode) as Mode,
       allowedOrigins: [...new Set(origins)],
-      pixelId: v.pixelId,
-      token,
+      pixelId: v.pixelId || undefined,
+      token: token || undefined,
       testEventCode: v.testEventCode || undefined,
       leadFormSelector: v.leadFormSelector || DEFAULT_LEAD_SELECTOR,
       leadPageContains: v.leadPageContains,
       ddi: '55',
     });
-    if (!res.ok) return newClient(c, v, {}, { kind: 'error', text: `${res.message} Por segurança, digite o token de novo.` }, 422);
+    if (!res.ok) return newClient(c, v, {}, { kind: 'error', text: `${res.message}${token ? ' Por segurança, digite o token de novo.' : ''}` }, 422);
+    // Criado sem plataformas: a mesma análise do "Configurar com IA", sobre a página inicial do site.
+    if (ia) return iaRoutes.analyzeNewClient(c, res.clientId, site, v.readGtm !== false, gtm);
     return c.redirect(`${sectionHref(res.clientId, 'instalacao')}?msg=criado`, 302);
   });
 
@@ -499,7 +540,7 @@ export function createApp(makeDeps: (env: Env) => Deps, opts: { now?: () => numb
 
   const notFound = (c: C) => c.html(messagePage('Cliente não encontrado', 'Ele pode ter sido excluído.', true), 404);
   type Client = NonNullable<Awaited<ReturnType<typeof loadClient>>>;
-  type Extra = { results?: Results; simulateEmail?: string; ui?: PlatformsUi; eventsUi?: EventsUi; siteForm?: ClientView['siteForm'] };
+  type Extra = { results?: Results; simulateEmail?: string; ui?: PlatformsUi; eventsUi?: EventsUi; siteForm?: ClientView['siteForm']; swapForm?: ClientView['swapForm'] };
   const render = async (c: C, client: Client, section: Section, flash: Flash, errors: DetailErrors, status: 200 | 422, extra: Extra = {}) => {
     const [{ nav }, events] = await Promise.all([
       loadNav(c, { page: 'cliente', id: client.id, section }),
@@ -720,7 +761,7 @@ export function createApp(makeDeps: (env: Env) => Deps, opts: { now?: () => numb
 
   // ---------- Configurar com IA e Configurações gerais (ia.ts, geral.ts) ----------
   // Antes de /clientes/:id/eventos/:key: "ia" não é a chave de um evento.
-  mountIa(app, {
+  const iaRoutes = mountIa(app, {
     now,
     testOrigin,
     clientView: async (c, client, flash = null) => {
@@ -847,7 +888,7 @@ export function createApp(makeDeps: (env: Env) => Deps, opts: { now?: () => numb
     if (email.length > MAX_EMAIL || !EMAIL_RE.test(email)) return back('Informe um e-mail válido.');
     if (!(PLATFORMS as readonly string[]).includes(platform)) return back('Escolha Hotmart ou Kiwify.');
     if (!client.webhookToken) return back('Este cliente ainda não tem URL de webhook.');
-    if (!client.testEventCode) return back('Para simular, adicione um código de teste no pixel da Meta em Plataformas.');
+    if (!client.testEventCode) return back(hasMeta(client) ? 'Para simular, adicione um código de teste no pixel da Meta em Plataformas.' : SIMULATE_NEEDS_PIXEL);
     const res = await c.var.deps.admin.simulatePurchase({ platform: platform as Platform, webhookToken: client.webhookToken, email });
     return render(c, client, 'webhooks', null, {}, 200, { results: { simulate: res }, simulateEmail: email });
   });
@@ -861,7 +902,7 @@ export function createApp(makeDeps: (env: Env) => Deps, opts: { now?: () => numb
       render(c, client, 'webhooks', null, { simulate: err }, 422, { simulateEmail: email.length <= MAX_EMAIL ? email : '' });
     if (email.length > MAX_EMAIL || !EMAIL_RE.test(email)) return back('Informe um e-mail válido.');
     if (!client.webhookToken) return back('Este cliente ainda não tem URL de webhook.');
-    if (!client.testEventCode) return back('Para simular, adicione um código de teste no pixel da Meta em Plataformas.');
+    if (!client.testEventCode) return back(hasMeta(client) ? 'Para simular, adicione um código de teste no pixel da Meta em Plataformas.' : SIMULATE_NEEDS_PIXEL);
     const res = await c.var.deps.admin.simulateGhlLead({ webhookToken: client.webhookToken, email });
     return render(c, client, 'webhooks', null, {}, 200, { results: { simulate: res }, simulateEmail: email });
   });
@@ -869,8 +910,13 @@ export function createApp(makeDeps: (env: Env) => Deps, opts: { now?: () => numb
   // ---------- Sites do cliente (Instalação) ----------
   // Mesmas regras do cadastro: normalizeSite, validateHostname, deriveFromSite (t.<site> e as origens).
   // A config publicada não tem hostnames nem origens: adicionar/remover não republica.
+  // Corpo pequeno em todo POST de sites (formulários de poucos campos).
+  const sitesLimit = bodyLimit({
+    maxSize: 4 * 1024,
+    onError: (c) => c.html(messagePage('Pedido grande demais', 'Volte para a Instalação e tente de novo.', true), 413),
+  });
 
-  app.post('/clientes/:id/instalacao/sites', async (c) => {
+  app.post('/clientes/:id/instalacao/sites', sitesLimit, async (c) => {
     const client = await loadClient(c);
     if (!client) return notFound(c);
     const f = await form(c);
@@ -902,7 +948,7 @@ export function createApp(makeDeps: (env: Env) => Deps, opts: { now?: () => numb
     return c.redirect(`${sectionHref(client.id, 'instalacao')}?msg=site&s=${encodeURIComponent(site)}`, 302);
   });
 
-  app.post('/clientes/:id/instalacao/sites/:host/remover', async (c) => {
+  app.post('/clientes/:id/instalacao/sites/:host/remover', sitesLimit, async (c) => {
     const client = await loadClient(c);
     if (!client) return notFound(c);
     const host = c.req.param('host');
@@ -912,6 +958,67 @@ export function createApp(makeDeps: (env: Env) => Deps, opts: { now?: () => numb
     const res = await c.var.deps.admin.removeSite(client.id, host);
     if (!res.ok) return render(c, client, 'instalacao', { kind: 'error', text: res.message }, {}, 422);
     return c.redirect(`${sectionHref(client.id, 'instalacao')}?msg=site-removido`, 302);
+  });
+
+  // ---------- Trocar o endereço de traqueamento de um site ----------
+  // O endereço novo é uma linha nova (mesmas origens, ligada à antiga); as duas funcionam juntas até o dono
+  // remover a antiga. Cliente sempre da URL; o site (:host) precisa ser deste cliente.
+  /** Cliente da URL + o site dele (:host). null = cliente ou site não encontrado. */
+  const loadSite = async (c: C) => {
+    const client = await loadClient(c);
+    if (!client) return null;
+    const host = c.req.param('host') ?? '';
+    const site = validateHostname(host) === null ? clientSites(client).find((x) => x.hostname === host) : undefined;
+    return site ? { client, site } : null;
+  };
+  const siteNotFound = (c: C) => c.html(messagePage('Site não encontrado', 'Ele pode ter sido removido.', true), 404);
+  const swapDone = (c: C, clientId: string, msg: string) => c.redirect(`${sectionHref(clientId, 'instalacao')}?msg=${msg}`, 302);
+
+  app.post('/clientes/:id/instalacao/sites/:host/trocar', sitesLimit, async (c) => {
+    const found = await loadSite(c);
+    if (!found) return siteNotFound(c);
+    const { client, site } = found;
+    const f = await form(c);
+    const typed = f('hostname').trim().toLowerCase();
+    const back = (error: string) =>
+      render(c, client, 'instalacao', null, {}, 422, { swapForm: { from: site.hostname, hostname: typed.length > MAX_SITE ? '' : typed, error } });
+    // Site já em troca: o formulário nem aparece na lista, o aviso vai no topo.
+    const sites = clientSites(client);
+    const blocked = site.replaces
+      ? 'Este endereço já é o novo de uma troca. Conclua ou cancele essa troca antes.'
+      : sites.some((x) => x.replaces === site.hostname)
+        ? 'Este site já tem uma troca de endereço pendente.'
+        : null;
+    if (blocked) return render(c, client, 'instalacao', { kind: 'error', text: blocked }, {}, 422);
+    const err = typed === '' ? 'Informe o endereço novo, por exemplo t.cliente.com.br.' : typed.length > MAX_SITE ? tooLong(MAX_SITE) : validateHostname(typed);
+    if (err) return back(err);
+    if (typed === site.hostname) return back('O endereço novo é igual ao atual.');
+    if (sites.length >= MAX_SITES) return back(`No máximo ${MAX_SITES} endereços por cliente. Remova um site antes.`);
+    if (await c.var.deps.data.hostnameTaken(typed)) return back(`O domínio ${typed} já está em uso.`);
+    // Modo pelo domínio do site (o mesmo das origens deste site): Completo no mesmo domínio, senão Sem DNS.
+    const domain = normalizeSite(site.allowedOrigins.find((o) => o.startsWith('https://')) ?? '') ?? site.hostname;
+    const res = await c.var.deps.admin.startSwap({ clientId: client.id, from: site.hostname, hostname: typed, mode: siteMode(domain, typed) });
+    if (!res.ok) return back(res.message);
+    return swapDone(c, client.id, 'troca-criada');
+  });
+
+  app.post('/clientes/:id/instalacao/sites/:host/trocar/cancelar', sitesLimit, async (c) => {
+    const found = await loadSite(c);
+    if (!found) return siteNotFound(c);
+    const res = await c.var.deps.admin.cancelSwap(found.client.id, found.site.hostname);
+    if (!res.ok) return render(c, found.client, 'instalacao', { kind: 'error', text: res.message }, {}, 422);
+    return swapDone(c, found.client.id, 'troca-cancelada');
+  });
+
+  app.post('/clientes/:id/instalacao/sites/:host/trocar/concluir', sitesLimit, async (c) => {
+    const found = await loadSite(c);
+    if (!found) return siteNotFound(c);
+    if (!clientSites(found.client).some((x) => x.replaces === found.site.hostname)) {
+      return render(c, found.client, 'instalacao', { kind: 'error', text: SWAP_GONE }, {}, 422);
+    }
+    const res = await c.var.deps.admin.finishSwap(found.client.id, found.site.hostname);
+    if (!res.ok) return render(c, found.client, 'instalacao', { kind: 'error', text: res.message }, {}, 422);
+    return swapDone(c, found.client.id, 'troca-concluida');
   });
 
   app.post('/clientes/:id/excluir', async (c) => {

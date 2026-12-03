@@ -606,7 +606,6 @@ export async function republishConfig(
   const platforms = await listPlatforms(db, input.clientId);
   if (platforms === null) return { ok: false, message: GENERIC };
   const active = configPlatforms(platforms);
-  if (active.metaPixelIds.length === 0) return { ok: false, message: 'Cadastre o Pixel da Meta antes de publicar.' };
 
   const latest = await selectRows(
     db.from('config_versions').select('version, config').eq('client_id', input.clientId).order('version', { ascending: false }).limit(1),

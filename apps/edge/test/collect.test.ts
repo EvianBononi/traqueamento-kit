@@ -338,6 +338,27 @@ describe('handleCollect: gravação', () => {
     ]);
   });
 
+  it('address_swap_old_and_new_hostname_work_together_same_client_each_own_mode', async () => {
+    // Troca de endereço: o site começou em Sem DNS (t-a.gestor.com) e ganhou o endereço novo t.a.com.br
+    // (Completo), ligado ao antigo. Enquanto a linha do site não é trocada, os dois recebem eventos.
+    const s = setup();
+    const OLD = 't-a.gestor.com';
+    s.db.tables.client_hostnames?.push({ hostname: OLD, client_id: 'cli-a', mode: 'sem_dns', allowed_origins: [ORIGIN] });
+    const novo = s.db.tables.client_hostnames?.find((r) => r.hostname === HOST);
+    if (novo) novo.replaces = OLD;
+    const viaOld = await collect(s, post(payload({ vid: V }, [wire({ event_id: E1 })]), {}, { host: OLD }));
+    expect(viaOld.res.status).toBe(200);
+    expect(viaOld.res.headers.get('access-control-allow-origin')).toBe(ORIGIN);
+    expect(viaOld.res.headers.getSetCookie()).toEqual([]); // sem_dns: nada de cookie pelo servidor
+    const viaNew = await collect(s, post(payload({}, [wire({ event_id: E2 })]), { cookie: `tk_vid=${V}` }));
+    expect(viaNew.res.status).toBe(200);
+    expect(viaNew.res.headers.getSetCookie()).toContain(`tk_vid=${V}; ${ATTRS}`); // completo: cookie no domínio do site
+    expect((s.db.tables.events ?? []).map((r) => [r.event_id, r.client_id, r.visitor_id])).toEqual([
+      [E1, 'cli-a', V],
+      [E2, 'cli-a', V],
+    ]);
+  });
+
   it('responds_before_dispatch', async () => {
     const s = setup();
     let release!: () => void;

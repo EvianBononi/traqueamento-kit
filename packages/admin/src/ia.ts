@@ -62,6 +62,8 @@ export type AiEvent = {
 };
 
 const GENERIC = 'Não foi possível salvar agora. Tente de novo em instantes.';
+/** Aprovar eventos de um cliente sem nenhuma plataforma ativa: os eventos não teriam para onde ir. */
+export const NO_PLATFORM = 'Cadastre pelo menos uma plataforma acima: os eventos vão para as plataformas que o cliente tiver.';
 const isWhatsapp = (t: string) => /wa\.me|whatsapp/i.test(t);
 
 /**
@@ -228,7 +230,7 @@ export function ownerRuleError(e: EventDefinition): string | null {
 /**
  * Cria os eventos aprovados e publica UMA vez. Cada evento é revalidado com as regras do "+ Novo evento" e as
  * regras fixas do dono; itens marcados como "já existe" são ignorados e itens repetidos no lote valem uma vez.
- * Tudo é conferido ANTES de gravar qualquer coisa (limite, contagem em dobro, Pixel da Meta, config válida);
+ * Tudo é conferido ANTES de gravar qualquer coisa (limite, contagem em dobro, alguma plataforma ativa, config válida);
  * a conversão nova do Google Ads (achada no GTM) só é cadastrada depois disso e é desfeita se a publicação falhar.
  */
 export async function approveAiEvents(db: AdminDb, input: { clientId: string; items: AiApproval[] }): Promise<Result<{ version: number; created: number }>> {
@@ -238,7 +240,7 @@ export async function approveAiEvents(db: AdminDb, input: { clientId: string; it
   const platforms = await listPlatforms(db, input.clientId);
   if (platforms === null) return { ok: false, message: GENERIC };
   const kinds = activeKinds(platforms);
-  if (!kinds.includes('meta')) return { ok: false, message: 'Cadastre o Pixel da Meta antes de publicar.' };
+  if (kinds.length === 0) return { ok: false, message: NO_PLATFORM };
   const known = new Set(adsSendToOptions(platforms).keys());
 
   // Conversões novas do Google Ads: só nas contas ativas que o cliente já tem.
@@ -345,7 +347,7 @@ export async function approveAiEvents(db: AdminDb, input: { clientId: string; it
 /**
  * Conversão do Google Ads achada na análise: cadastra na conta do cliente (se ainda não existe) e, se um evento
  * foi escolhido, liga a conversão a ele (`google_ads.send_to`) e publica UMA vez. Tudo é conferido antes de
- * gravar (conta, rótulo, nome, evento, contagem em dobro, Pixel da Meta, config válida); se a publicação falhar,
+ * gravar (conta, rótulo, nome, evento, contagem em dobro, config válida); se a publicação falhar,
  * a conversão criada aqui é desfeita.
  */
 export async function linkAdsConversion(
@@ -354,7 +356,6 @@ export async function linkAdsConversion(
 ): Promise<Result<{ version: number; created: boolean; conversionName: string; eventName: string | null }>> {
   const platforms = await listPlatforms(db, input.clientId);
   if (platforms === null) return { ok: false, message: GENERIC };
-  if (!activeKinds(platforms).includes('meta')) return { ok: false, message: 'Cadastre o Pixel da Meta antes de publicar.' };
   const acct = normalizeConversionId(input.conversionId);
   const p = platforms.find((x) => x.kind === 'google_ads' && x.enabled && x.conversionId === acct);
   if (!p || p.kind !== 'google_ads') return { ok: false, message: 'Conta do Google Ads não encontrada neste cliente.' };

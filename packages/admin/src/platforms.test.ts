@@ -216,15 +216,14 @@ describe('updatePlatform', () => {
 });
 
 describe('removePlatform', () => {
-  it('o único pixel da Meta não sai; com dois, sai; outro cliente: não encontrado', async () => {
+  it('remove qualquer uma, inclusive o último pixel da Meta; outro cliente: não encontrado', async () => {
     const { db, tables: t } = memDb(tables());
-    expect((await removePlatform(db, CLIENT, META1)).ok).toBe(false);
-    expect(t.destinations).toHaveLength(3);
     expect(await removePlatform(db, CLIENT, FOREIGN)).toEqual({ ok: false, message: 'Plataforma não encontrada.' });
     t.destinations!.push({ id: META2, client_id: CLIENT, kind: 'meta', label: 'Meta 2', enabled: true, public_config: { pixel_id: '2222222222' } });
     expect(await removePlatform(db, CLIENT, META1)).toEqual({ ok: true, kind: 'meta' });
     expect(await removePlatform(db, CLIENT, ADS)).toEqual({ ok: true, kind: 'google_ads' });
-    expect(t.destinations?.map((d) => d.id)).toEqual([FOREIGN, META2]);
+    expect(await removePlatform(db, CLIENT, META2)).toEqual({ ok: true, kind: 'meta' });
+    expect(t.destinations?.map((d) => d.id)).toEqual([FOREIGN]);
   });
 });
 
@@ -346,12 +345,13 @@ describe('correções da revisão de segurança', () => {
     expect(cfg.events[1]?.destinations.google_ads).toEqual({ enabled: true, send_to: ['AW-111111/L1'] });
   });
 
-  it('remover: exige outro pixel da Meta ATIVO com Pixel (linha desligada não conta)', async () => {
+  it('remover o único pixel ativo (outro desligado): sai, e só o desligado fica', async () => {
     const t0 = tables();
     t0.destinations!.push({ id: META2, client_id: CLIENT, kind: 'meta', label: 'Desligado', enabled: false, public_config: { pixel_id: '2222222222' } });
     const { db, tables: t } = memDb(t0);
-    expect(await removePlatform(db, CLIENT, META1)).toEqual({ ok: false, message: 'Este é o único pixel da Meta ativo do cliente. Adicione outro antes de remover este.' });
-    expect(t.destinations?.some((d) => d.id === META1)).toBe(true);
+    expect(await removePlatform(db, CLIENT, META1)).toEqual({ ok: true, kind: 'meta' });
+    expect(t.destinations?.some((d) => d.id === META1)).toBe(false);
+    expect(t.destinations?.some((d) => d.id === META2)).toBe(true);
   });
 
   it('rótulo colado de outra conta do Google Ads: recusado', async () => {

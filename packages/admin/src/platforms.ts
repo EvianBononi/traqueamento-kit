@@ -334,20 +334,14 @@ export async function updatePlatform(
   return { ok: true, kind, renames };
 }
 
-/** Remove uma plataforma (o gatilho do banco apaga o segredo do cofre). O último pixel da Meta fica. */
+/**
+ * Remove uma plataforma (o gatilho do banco apaga o segredo do cofre). Pode ser a última de qualquer tipo:
+ * ao republicar, um tipo sem nenhuma plataforma ativa sai de todos os eventos (`syncEvents`).
+ */
 export async function removePlatform(db: AdminDb, clientId: string, id: string): Promise<Result<{ kind: PlatformKind }>> {
   const found = await findPlatform(db, clientId, id);
   if (!found) return { ok: false, message: NOT_FOUND };
   const kind = found.platform.kind;
-  // A publicação exige um pixel da Meta ativo: sem ele, a remoção nem começa.
-  const all = await listPlatforms(db, clientId);
-  if (all === null) return { ok: false, message: GENERIC };
-  if (!all.some((p) => p.id !== id && p.kind === 'meta' && p.enabled && p.pixelId)) {
-    return {
-      ok: false,
-      message: kind === 'meta' ? 'Este é o único pixel da Meta ativo do cliente. Adicione outro antes de remover este.' : 'Cadastre um pixel da Meta ativo antes de remover esta plataforma.',
-    };
-  }
   if (!(await done(db.from('destinations').delete().eq('id', id).eq('client_id', clientId)))) return { ok: false, message: GENERIC };
   return { ok: true, kind };
 }

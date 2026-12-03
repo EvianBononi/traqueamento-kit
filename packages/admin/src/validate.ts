@@ -8,8 +8,9 @@ export interface SeedInput {
   hostname: string;
   mode: Mode;
   allowedOrigins: string[];
-  pixelId: string;
-  token: string;
+  /** Pixel e token da Meta: os dois ou nenhum (cliente sem Meta nasce sem destino Meta). */
+  pixelId?: string | undefined;
+  token?: string | undefined;
   testEventCode?: string | undefined;
   leadFormSelector: string;
   leadPageContains: string;
@@ -225,10 +226,11 @@ export function legacyConversions(labels: GoogleAdsLabels): AdsConversion[] {
     .map((k) => ({ id: k, name: names[k], label: labels[k] as string, event_key: k }));
 }
 
-/** Config com um Pixel da Meta e, opcionalmente, um GA4 e uma conta do Google Ads (cadastro e testes). */
+/** Config com um Pixel da Meta (opcional), um GA4 e uma conta do Google Ads (cadastro e testes). */
 export function buildInitialConfig(input: {
   clientId: string;
-  pixelId: string;
+  /** Ausente ou vazio = cliente sem Meta (os eventos padrão nascem sem destino Meta). */
+  pixelId?: string | undefined;
   ddi: string;
   leadFormSelector: string;
   leadPageContains: string;
@@ -249,7 +251,7 @@ export function buildInitialConfig(input: {
     version: input.version,
     events: input.events,
     platforms: {
-      metaPixelIds: [input.pixelId],
+      metaPixelIds: input.pixelId ? [input.pixelId] : [],
       measurementIds: ga4 ? [ga4.measurementId] : [],
       adsAccounts: googleAds ? [{ conversionId: googleAds.conversionId, conversions: legacyConversions(labels) }] : [],
       openaiPixelIds: [],

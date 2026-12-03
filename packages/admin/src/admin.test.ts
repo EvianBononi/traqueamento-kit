@@ -53,6 +53,15 @@ describe('buildInitialConfig', () => {
   });
 });
 
+describe('buildInitialConfig sem Pixel', () => {
+  it('sem bloco meta e sem destino Meta nos eventos; passa no esquema', () => {
+    const cfg = buildInitialConfig({ clientId: ID, ddi: '55', leadFormSelector: '#f', leadPageContains: '' });
+    expect(publishedConfigSchema.safeParse(cfg).success).toBe(true);
+    expect(cfg.meta).toBeUndefined();
+    expect(cfg.events.every((e) => !e.destinations.meta)).toBe(true);
+  });
+});
+
 describe('slugify', () => {
   it('minúsculas, sem acento, não alfanumérico vira hífen', () => {
     expect(slugify('Clínica São José & Filhos!')).toBe('clinica-sao-jose-filhos');
@@ -144,10 +153,10 @@ function fakeDb(failAt?: string) {
   return { db, calls };
 }
 
-const input: SeedInput = {
+const input = {
   name: 'Clínica Teste',
   hostname: 't.clinica.com.br',
-  mode: 'completo',
+  mode: 'completo' as const,
   allowedOrigins: ['https://clinica.com.br'],
   pixelId: '1234567890123456',
   token: 'EAA-token-ultra-secreto-9999',
@@ -155,7 +164,7 @@ const input: SeedInput = {
   leadFormSelector: '#form',
   leadPageContains: '/inscricao',
   ddi: '55',
-};
+} satisfies SeedInput;
 
 describe('registerClient', () => {
   it('grava na ordem: clients, hostnames, destinations, segredo, config v1, published_version', async () => {
@@ -212,6 +221,26 @@ describe('registerClient', () => {
       expect(msg).not.toContain('SEGREDO-NAO-VAZAR');
     });
   }
+
+  it('sem Meta (só Google depois): cliente sem destino Meta e eventos padrão sem destino Meta', async () => {
+    const { db, calls } = fakeDb();
+    const res = await registerClient(db, { ...input, pixelId: undefined, token: undefined, testEventCode: undefined }, () => ID);
+    expect(res).toEqual({ ok: true, clientId: ID });
+    expect(calls.map((c) => c.fn ?? `${c.op}:${c.table}`)).toEqual(['insert:clients', 'insert:client_hostnames', 'insert:config_versions', 'update:clients']);
+    const cfg = (calls[2]?.row as { config: { meta?: unknown; events: Array<{ destinations: object }> } }).config;
+    expect(publishedConfigSchema.safeParse(cfg).success).toBe(true);
+    expect(cfg.meta).toBeUndefined();
+    expect(cfg.events.map((e) => e.destinations)).toEqual([{}, {}, {}]);
+  });
+
+  it('Meta pela metade (Pixel sem token, token sem Pixel, código de teste sem Pixel): nada é gravado', async () => {
+    for (const over of [{ token: '' }, { pixelId: '' }, { pixelId: '', token: '' }]) {
+      const { db, calls } = fakeDb();
+      const res = await registerClient(db, { ...input, ...over }, () => ID);
+      expect(res.ok).toBe(false);
+      expect(calls).toEqual([]);
+    }
+  });
 
   it('falha ao criar o cliente: nada a desfazer', async () => {
     const { db, calls } = fakeDb('insert:clients');

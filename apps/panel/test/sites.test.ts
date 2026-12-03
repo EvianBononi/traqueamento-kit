@@ -50,8 +50,8 @@ function detail(sites: ClientSite[]): ClientDetail {
 
 const RECENT: RecentEvent[] = [{ time: '2026-12-02T12:00:05Z', name: 'lead', status: 'sent', meta: 'sent', ga4: 'none', page: 'https://www.segundo.com.br/contato', fired: [] }];
 
-function setup(sites: ClientSite[] = [PRINCIPAL, SEGUNDO]) {
-  const calls = { add: [] as unknown[], remove: [] as unknown[], publish: [] as unknown[] };
+function setup(sites: ClientSite[] = [PRINCIPAL, SEGUNDO], over: Partial<Deps['admin']> = {}) {
+  const calls = { add: [] as unknown[], remove: [] as unknown[], publish: [] as unknown[], swap: [] as unknown[], cancel: [] as unknown[], finish: [] as unknown[] };
   const client = detail(sites);
   const deps: Deps = {
     motorHost: 't.motor.test',
@@ -82,10 +82,23 @@ function setup(sites: ClientSite[] = [PRINCIPAL, SEGUNDO]) {
         calls.remove.push([clientId, hostname]);
         return { ok: true };
       },
+      async startSwap(input) {
+        calls.swap.push(input);
+        return { ok: true };
+      },
+      async cancelSwap(clientId, from) {
+        calls.cancel.push([clientId, from]);
+        return { ok: true };
+      },
+      async finishSwap(clientId, from) {
+        calls.finish.push([clientId, from]);
+        return { ok: true };
+      },
       async republish(input) {
         calls.publish.push(input);
         return { ok: true, version: 4 };
       },
+      ...over,
     } as Partial<Deps['admin']> as Deps['admin'],
   };
   const app = createApp(() => deps, { now: () => Date.parse('2026-12-02T12:02:05Z') });
@@ -246,5 +259,140 @@ describe('Sites: resto do painel', () => {
   it('Configurar com IA: domínios de todos os sites (o principal primeiro), sem a página de teste', () => {
     expect(siteDomains(detail([PRINCIPAL, SEGUNDO]), ['teste.test'])).toEqual(['exemplo.com.br', 'segundo.com.br']);
     expect(siteDomains({ allowedOrigins: PRINCIPAL.allowedOrigins }, ['teste.test'])).toEqual(['exemplo.com.br']);
+  });
+});
+
+describe('Instalação: trocar endereço de traqueamento', () => {
+  const SEM_DNS: ClientSite = { hostname: 't-cli.gestor.com.br', mode: 'sem_dns', allowedOrigins: ['https://cli.com.br', 'https://www.cli.com.br', TEST_ORIGIN] };
+  const NOVO: ClientSite = { hostname: 't.cli.com.br', mode: 'completo', allowedOrigins: SEM_DNS.allowedOrigins, replaces: SEM_DNS.hostname };
+  const trocar = (h: string, s = '') => `${INST}/sites/${h}/trocar${s}`;
+
+  it('cada site tem "Trocar endereço"; sugestão t.<site> quando está em Sem DNS, vazia em Completo; os dois modos explicados', async () => {
+    const body = await (await setup([PRINCIPAL, SEM_DNS]).get(INST)).text();
+    expect(body).toContain(`action="${trocar('motor.exemplo.com.br')}"`);
+    expect(body).toContain(`action="${trocar('t-cli.gestor.com.br')}"`);
+    expect(body).toContain('<summary>Trocar endereço</summary>');
+    expect(body).toContain('Endereço novo do traqueamento');
+    expect(body).toContain('name="hostname" required value="t.cli.com.br"');
+    expect(body).toContain('name="hostname" required value=""');
+    expect(body).toContain('Completo: o domínio do site precisa estar na conta da Cloudflare de quem instalou o sistema');
+    expect(body).toContain('Sem DNS: mede pior no Safari');
+    expect(body).not.toContain('CNAME:'); // modo CNAME não é oferecido
+  });
+
+  it('troca pendente: o par na lista, linha nova com Copiar, os 4 passos, Remover endereço antigo e Cancelar troca; não é outro site', async () => {
+    const body = await (await setup([PRINCIPAL, SEM_DNS, NOVO]).get(INST)).text();
+    expect(body).toContain('<b>Endereço novo: t.cli.com.br (Completo)</b>, aguardando a troca da linha no site.');
+    expect(body).toContain('<code id="script-line-2-novo">&lt;script async src=&quot;https://t.cli.com.br/s.js&quot;&gt;&lt;/script&gt;</code>');
+    expect(body).toContain('data-copy="script-line-2-novo"');
+    expect(body).toContain('Ligue o endereço novo ao motor com o comando <code>pnpm dominio t.cli.com.br</code>. O domínio do endereço novo precisa estar na conta da Cloudflare de quem instalou o sistema.');
+    expect(body).not.toContain('Custom Domain');
+    for (const t of ['Troque a linha no site', 'Abra o site e confira em', 'Remova o endereço antigo.']) expect(body).toContain(t);
+    expect(body).toContain(`action="${trocar('t-cli.gestor.com.br', '/concluir')}"`);
+    expect(body).toContain('Sim, remover endereço antigo');
+    expect(body).toContain(`action="${trocar('t-cli.gestor.com.br', '/cancelar')}"`);
+    // O endereço novo não vira um bloco nem um "Trocar endereço" próprio; o antigo perde Remover e Trocar.
+    expect(body).not.toContain('script em t.cli.com.br');
+    expect(body).not.toContain(`action="${trocar('t.cli.com.br')}"`);
+    expect(body).not.toContain(`action="${trocar('t-cli.gestor.com.br')}"`);
+    expect(body).not.toContain(`action="${removeUrl('t-cli.gestor.com.br')}"`);
+    expect(body).toContain('<span>exemplo.com.br · cli.com.br</span>');
+  });
+
+  it('salvar: endereço novo com o modo calculado pelo domínio do site; não republica', async () => {
+    const { post, get, calls } = setup([PRINCIPAL, SEM_DNS]);
+    const res = await post(trocar('t-cli.gestor.com.br'), { hostname: ' T.Cli.com.br ' });
+    expect(res.status).toBe(302);
+    expect(res.headers.get('location')).toBe(`${INST}?msg=troca-criada`);
+    expect(calls.swap).toEqual([{ clientId: CLIENT, from: 't-cli.gestor.com.br', hostname: 't.cli.com.br', mode: 'completo' }]);
+    await post(trocar('motor.exemplo.com.br'), { hostname: 't-exemplo.gestor.com.br' });
+    expect(calls.swap[1]).toEqual({ clientId: CLIENT, from: 'motor.exemplo.com.br', hostname: 't-exemplo.gestor.com.br', mode: 'sem_dns' });
+    expect(calls.publish).toEqual([]);
+    expect(await (await get(`${INST}?msg=troca-criada`)).text()).toContain('Endereço novo criado. O antigo continua funcionando.');
+  });
+
+  it('erros: formato, igual ao atual, em uso, troca já pendente, a partir do endereço novo, limite; formulário aberto e escapado', async () => {
+    const { post, calls } = setup([PRINCIPAL, SEM_DNS, NOVO]);
+    const cases: Array<[string, string, string]> = [
+      ['motor.exemplo.com.br', 'localhost', 'Use um domínio completo em minúsculas'],
+      ['motor.exemplo.com.br', '', 'Informe o endereço novo'],
+      ['motor.exemplo.com.br', 'motor.exemplo.com.br', 'O endereço novo é igual ao atual.'],
+      ['motor.exemplo.com.br', 't.ocupado.com', 'O domínio t.ocupado.com já está em uso.'],
+      ['motor.exemplo.com.br', 't.cli.com.br', 'O domínio t.cli.com.br já está em uso.'],
+      ['t-cli.gestor.com.br', 't2.cli.com.br', 'Este site já tem uma troca de endereço pendente.'],
+      ['t.cli.com.br', 't3.cli.com.br', 'Este endereço já é o novo de uma troca.'],
+    ];
+    for (const [from, hostname, msg] of cases) {
+      const r = await post(trocar(from), { hostname });
+      expect(r.status).toBe(422);
+      expect(await r.text()).toContain(msg);
+    }
+    const evil = await (await post(trocar('motor.exemplo.com.br'), { hostname: EVIL })).text();
+    expect(evil).toContain('<details class="troca-form" open>');
+    expect(evil).not.toContain('<script>alert(1)');
+    expect(evil).toContain('&lt;script&gt;alert(1)&lt;/script&gt;');
+    const ten = Array.from({ length: 10 }, (_, i) => ({ hostname: `t.s${i}.com`, mode: 'completo' as const, allowedOrigins: [`https://s${i}.com`] }));
+    const full = await setup(ten).post(trocar('t.s1.com'), { hostname: 't2.s1.com' });
+    expect(await full.text()).toContain('No máximo 10 endereços por cliente.');
+    expect(calls.swap).toEqual([]);
+  });
+
+  it('cancelar e remover endereço antigo: pelo par (cliente da URL, site); remover antigo só com troca pendente', async () => {
+    const { post, calls } = setup([PRINCIPAL, SEM_DNS, NOVO]);
+    const c1 = await post(trocar('t-cli.gestor.com.br', '/cancelar'), {});
+    expect(c1.headers.get('location')).toBe(`${INST}?msg=troca-cancelada`);
+    expect(calls.cancel).toEqual([[CLIENT, 't-cli.gestor.com.br']]);
+    const f1 = await post(trocar('t-cli.gestor.com.br', '/concluir'), {});
+    expect(f1.headers.get('location')).toBe(`${INST}?msg=troca-concluida`);
+    expect(calls.finish).toEqual([[CLIENT, 't-cli.gestor.com.br']]);
+    const none = await post(trocar('motor.exemplo.com.br', '/concluir'), {});
+    expect(none.status).toBe(422);
+    expect(await none.text()).toContain('A troca foi cancelada ou já concluída. Recarregue a página.');
+    expect(calls.finish).toHaveLength(1);
+  });
+
+  it('duas abas: o banco não apagou (troca cancelada ou concluída na outra): a tela pede para recarregar', async () => {
+    const gone = 'A troca foi cancelada ou já concluída. Recarregue a página.';
+    const fail = async () => ({ ok: false as const, message: gone });
+    const { post } = setup([PRINCIPAL, SEM_DNS, NOVO], { finishSwap: fail, cancelSwap: fail });
+    for (const s of ['/concluir', '/cancelar']) {
+      const r = await post(trocar('t-cli.gestor.com.br', s), {});
+      expect(r.status).toBe(422);
+      expect(await r.text()).toContain(gone);
+    }
+  });
+
+  it('principal em troca: remover o antigo é permitido (o novo assume como principal)', async () => {
+    const novoPrincipal: ClientSite = { hostname: 't.exemplo.com.br', mode: 'completo', allowedOrigins: PRINCIPAL.allowedOrigins, replaces: PRINCIPAL.hostname };
+    const { post, get, calls } = setup([PRINCIPAL, novoPrincipal, SEGUNDO]);
+    const body = await (await get(INST)).text();
+    expect(body).toContain('<b>Endereço novo: t.exemplo.com.br (Completo)</b>');
+    expect(body).toContain('<code id="script-line-novo">');
+    expect((await post(trocar('motor.exemplo.com.br', '/concluir'), {})).status).toBe(302);
+    expect(calls.finish).toEqual([[CLIENT, 'motor.exemplo.com.br']]);
+  });
+
+  it('segurança: outro cliente, site de outro cliente, hostname inválido = 404; Origin, sessão, membro e corpo grande', async () => {
+    const { post, calls } = setup([PRINCIPAL, SEM_DNS, NOVO]);
+    for (const suffix of ['', '/cancelar', '/concluir']) {
+      expect((await post(`/clientes/${OTHER_CLIENT}/instalacao/sites/t-cli.gestor.com.br/trocar${suffix}`, { hostname: 't.x.com' })).status).toBe(404);
+      expect((await post(trocar('t.outro-cliente.com', suffix), { hostname: 't.x.com' })).status).toBe(404);
+      expect((await post(trocar('localhost', suffix), { hostname: 't.x.com' })).status).toBe(404);
+      const path = trocar('t-cli.gestor.com.br', suffix);
+      expect((await post(path, { hostname: 't.x.com' }, {})).status).toBe(403);
+      expect((await post(path, { hostname: 't.x.com' }, { origin: 'https://mal.example' })).status).toBe(403);
+      const anon = await post(path, { hostname: 't.x.com' }, { origin: ORIGIN }, 'NADA');
+      expect(anon.status).toBe(302);
+      expect(anon.headers.get('location')).toBe('/entrar');
+      expect((await post(path, { hostname: 't.x.com' }, { origin: ORIGIN }, 'AT2')).status).toBe(403);
+      expect((await post(path, { hostname: 'x'.repeat(10_000) })).status).toBe(413);
+    }
+    expect((await post(ADD, { site: 'x'.repeat(10_000) })).status).toBe(413);
+    expect(calls).toMatchObject({ swap: [], cancel: [], finish: [], add: [] });
+  });
+
+  it('Acompanhamento: o endereço novo de uma troca não conta como outro site', async () => {
+    const one = await (await setup([PRINCIPAL, { ...NOVO, allowedOrigins: PRINCIPAL.allowedOrigins, replaces: PRINCIPAL.hostname }]).get(`/clientes/${CLIENT}/acompanhamento`)).text();
+    expect(one).toContain('<td class="pag">/contato</td>');
   });
 });

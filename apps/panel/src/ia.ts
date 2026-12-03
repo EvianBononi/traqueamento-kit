@@ -21,6 +21,8 @@ import {
   eventDisplayName,
   existingFor,
   linkAdsConversion,
+  NO_PLATFORM,
+  PLATFORM_KINDS,
   PLATFORM_NAMES,
   type AdminDb,
   type ClientPlatform,
@@ -491,7 +493,7 @@ export function missingSteps(r: IaResult, c: ClientDetail, aid?: string): Step[]
   if (r.facts.server) {
     out.push({ text: html`Depois de conferir, você pode desligar o contêiner do servidor. ${r.facts.server.replace(/\.?$/, '.')}` });
   }
-  if (!c.testEventCode) {
+  if (!c.testEventCode && c.platforms.some((p) => p.kind === 'meta')) {
     out.push({ text: 'Para ver os testes em Testar eventos, no Gerenciador de Eventos, adicione um código de teste no Pixel da Meta. Eles continuam contando na Meta: para testar sem misturar com campanhas, use um Pixel só de teste.', link: { href: sectionHref(c.id, 'plataformas'), label: 'Plataformas' } });
   }
   return out;
@@ -521,7 +523,7 @@ export const IA_JS = `document.addEventListener('DOMContentLoaded', function () 
   function sync() {
     var n = f.querySelectorAll('input[name=sel]:checked').length;
     b.textContent = n === 1 ? 'Aprovar o 1 selecionado' : 'Aprovar os ' + n + ' selecionados';
-    b.disabled = n === 0;
+    b.disabled = n === 0 || b.hasAttribute('data-bloqueado');
   }
   f.addEventListener('change', sync);
   sync();
@@ -664,7 +666,10 @@ function resultBlock(c: ClientDetail, ui: IaUi & { analysis: SavedAnalysis & { r
   const creatable = r.suggestions.filter((x) => x.event).length;
   const steps = missingSteps(r, c, a.id);
   const n = r.suggestions.length;
-  return html`<div class="ia-cab">
+  // Cliente ainda sem plataforma (ex.: acabou de ser criado com IA): primeiro as plataformas, depois os eventos.
+  const noPlatform = activeKinds(c.platforms).length === 0;
+  return html`${noPlatform ? html`<p class="ia-ordem"><b>1.</b> Adicione as plataformas encontradas (os tokens você cola na tela da plataforma). <b>2.</b> Depois aprove os eventos.</p>` : ''}
+<div class="ia-cab">
   <span><b class="ia-url">${a.pageUrl}</b><small class="det">Analisada em ${when(a.createdAt)} · tags: ${SOURCE_TEXT[a.source]}</small></span>
   <form method="post" action="${iaBase(c.id)}" enctype="multipart/form-data" class="ia-denovo"><input type="hidden" name="url" value="${a.pageUrl}"><input type="hidden" name="read_gtm" value="1"><button class="btn-mini">Analisar de novo</button><small class="det">usa a IA de novo</small></form>
 </div>
@@ -678,9 +683,10 @@ ${banner(ui.notice ?? null)}
     : html`<p class="ajuda" style="margin-top:0">Encontrei ${n === 1 ? '1 coisa' : `${n} coisas`} nesta página. Marque o que quer criar.</p>
 ${r.suggestions.map((sg, i) => suggestionRow(sg, i))}`}
   <div class="actions" style="margin-top:12px">
-    ${creatable ? html`<button class="btn" data-aprovar>Aprovar os selecionados</button>` : ''}
+    ${creatable ? (noPlatform ? html`<button class="btn" data-aprovar data-bloqueado disabled>Aprovar os selecionados</button>` : html`<button class="btn" data-aprovar>Aprovar os selecionados</button>`) : ''}
     <a class="btn btn-quiet" href="${iaBase(c.id)}">Analisar outra página</a>
   </div>
+  ${creatable && noPlatform ? html`<p class="ajuda warn">${NO_PLATFORM}</p>` : ''}
   ${r.warnings.length ? html`<h3 class="ia-h">Avisos</h3><ul class="ia-avisos">${r.warnings.map((w) => html`<li>${w}</li>`)}</ul>` : ''}
   ${steps.length
     ? html`<h3 class="ia-h">O que falta</h3><ol class="steps">${steps.map(
@@ -766,7 +772,7 @@ const REDIRECTS_HTTP = 'Esta página redireciona para um endereço sem https; us
 const GENERIC = 'Não foi possível analisar agora. Tente de novo em instantes.';
 const SAVE_FAIL = 'Não foi possível guardar a análise agora. Tente de novo em instantes.';
 /** Folga do multipart além do arquivo e dos campos. */
-const MAX_UPLOAD_BODY = MAX_GTM_FILE + 16 * 1024;
+export const MAX_UPLOAD_BODY = MAX_GTM_FILE + 16 * 1024;
 
 /** Mensagens de "ok" da tela Eventos depois de aprovar ("ia-3" = 3 eventos criados). */
 export const IA_OK_MESSAGES: Record<string, (version: string) => string> = Object.fromEntries(
@@ -780,8 +786,18 @@ export type IaHelpers = {
   testOrigin: (env: Env) => string;
 };
 
+/**
+ * "Novo cliente com IA": o cliente acabou de ser criado (sem plataformas); a mesma análise do formulário roda
+ * sobre a página inicial do site. Sucesso: 303 para a análise salva. Falha: a tela da IA do cliente com a
+ * mensagem e o endereço preenchido (o cliente fica criado).
+ */
+export type NewClientAnalysis = (c: C, clientId: string, site: string, readGtm: boolean, gtm: GtmSummary | undefined) => Promise<Response>;
+
+/** Limite geral do "Novo cliente com IA" (por isolate): o limite por cliente não pega cliente novo. */
+export const NEW_CLIENT_KEY = 'ia:novo-cliente';
+
 /** Monta as rotas do assistente. Chamar depois do middleware de sessão e antes de /clientes/:id/eventos/:key. */
-export function mountIa(app: Hono<AppEnv>, h: IaHelpers): void {
+export function mountIa(app: Hono<AppEnv>, h: IaHelpers): { analyzeNewClient: NewClientAnalysis } {
   const limiter = new RateLimiter(10, 10 * 60_000, 5_000); // por isolate: 10 análises por cliente a cada 10 min
   const notFound = (c: C) => c.html(messagePage('Cliente não encontrado', 'Ele pode ter sido excluído.', true), 404);
 
@@ -820,30 +836,14 @@ export function mountIa(app: Hono<AppEnv>, h: IaHelpers): void {
     return page(c, client, { values: { url: '', readGtm: true }, saved, notice: analysisFlash((k) => c.req.query(k)) });
   });
 
-  app.post('/clientes/:id/eventos/ia', async (c) => {
-    const client = await load(c);
-    if (!client) return notFound(c);
+  /**
+   * A análise em si (a mesma do formulário e do "Novo cliente com IA"): endereço https só no site do cliente,
+   * arquivo do GTM (lido depois do endereço), limite de análises, página, GTM público, IA e análise salva.
+   * `keys`: chaves extras do limite (o cadastro com IA também conta num limite geral).
+   */
+  async function analyzeUrl(c: C, client: ClientDetail, rawUrl: string, readGtm: boolean, loadGtm: () => Promise<GtmRead>, keys: string[] = []): Promise<AnalyzeOutcome> {
     const ai = port(c);
-    // Bytes contados no fluxo (não no Content-Length). Passou do limite: erro, mantendo o endereço digitado.
-    const read = await readCapped(c.req.raw, MAX_UPLOAD_BODY);
-    if (!read.ok) {
-      const typed = read.url.trim();
-      return page(c, client, { values: { url: typed.length <= MAX_URL ? typed : '', readGtm: true }, error: GTM_TOO_BIG, saved: await savedOf(c, client.id) }, 413);
-    }
-    let body: Record<string, string | File>;
-    try {
-      const fd = await new Request(c.req.url, { method: 'POST', headers: c.req.raw.headers, body: read.bytes }).formData();
-      body = Object.fromEntries([...fd.entries()].map(([k, v]) => [k, v as string | File]));
-    } catch {
-      body = {};
-    }
-    const text = (k: string) => (typeof body[k] === 'string' ? (body[k] as string) : '');
-    const rawUrl = text('url').trim();
-    const values: IaValues = { url: rawUrl.length <= MAX_URL ? rawUrl : '', readGtm: text('read_gtm') === '1' };
-    const fail = async (error: string, status: 422 | 429 = 422) => page(c, client, { values, error, saved: await savedOf(c, client.id) }, status);
-
-    if (!(await ai.keyHint())) return c.html(iaNoKeyPage(await h.clientView(c, client), await savedOf(c, client.id)));
-
+    const fail = (error: string, status: 422 | 429 = 422): AnalyzeOutcome => ({ ok: false, error, status });
     // Endereço: https e só no site deste cliente.
     let url: URL;
     try {
@@ -856,22 +856,12 @@ export function mountIa(app: Hono<AppEnv>, h: IaHelpers): void {
     const domains = domainsOf(c, client);
     if (!inDomains(url.hostname, domains)) return fail(OTHER_SITE);
 
-    // Arquivo do GTM (opcional): só JSON pequeno.
-    const file = body.gtm_file;
-    let gtm: GtmSummary | undefined;
-    let source: AnalysisSource = 'pagina';
-    if (file instanceof File && file.size > 0) {
-      if (file.size > MAX_GTM_FILE) return fail(GTM_TOO_BIG);
-      if (!/\.json$/i.test(file.name) && !/json/i.test(file.type)) return fail(AI_ERROR_MESSAGES.gtm_invalido);
-      try {
-        gtm = parseGtmExport(JSON.parse(await file.text()));
-        source = 'gtm_arquivo';
-      } catch {
-        return fail(`${AI_ERROR_MESSAGES.gtm_invalido} Envie o arquivo de novo.`);
-      }
-    }
+    const file = await loadGtm();
+    if (!file.ok) return fail(file.error);
+    let gtm: GtmSummary | undefined = file.gtm;
+    let source: AnalysisSource = gtm ? 'gtm_arquivo' : 'pagina';
 
-    if (!limiter.hit([`ia:${client.id}`], h.now())) return fail(TOO_MANY, 429);
+    if (!limiter.hit([`ia:${client.id}`, ...keys], h.now())) return fail(TOO_MANY, 429);
 
     let blocked = false;
     let lastRedirect: URL | null = null;
@@ -898,7 +888,7 @@ export function mountIa(app: Hono<AppEnv>, h: IaHelpers): void {
       const { summary, truncated } = readPage(fetched.html, fetched.url);
       const extra: string[] = truncated ? [TRUNCATED_WARNING] : [];
       const gtmId = gtmIdsFromSummary(summary)[0];
-      if (!gtm && values.readGtm && gtmId) {
+      if (!gtm && readGtm && gtmId) {
         try {
           gtm = await fetchPublicGtm(gtmId, { fetch: only(ai.fetch, (u) => u.hostname === GTM_HOST) });
           source = 'gtm_publico';
@@ -913,11 +903,14 @@ export function mountIa(app: Hono<AppEnv>, h: IaHelpers): void {
       } catch {
         return fail(VAULT_READ_FAIL);
       }
-      if (!key) return c.html(iaNoKeyPage(await h.clientView(c, client), await savedOf(c, client.id)));
+      if (!key) return { ok: false, noKey: true };
+      const kinds = activeKinds(client.platforms);
       const out = await suggestEvents(
         {
           summary,
-          platforms: activeKinds(client.platforms),
+          // Cliente ainda sem plataforma (acabou de ser criado): sugestões com os nomes de todas; ao aprovar,
+          // só entram as plataformas que ele tiver.
+          platforms: kinds.length ? kinds : [...PLATFORM_KINDS],
           existing_events: client.eventList.slice(0, 200).map((e) => ({ key: e.key, label: eventDisplayName(e).slice(0, 200) })),
           google_ads_conversions: [...adsSendToOptions(client.platforms)].slice(0, 50).map(([id, name]) => ({ id, name: name.slice(0, 200) })),
           ...(gtm ? { gtm } : {}),
@@ -937,7 +930,29 @@ export function mountIa(app: Hono<AppEnv>, h: IaHelpers): void {
     }
     const aid = await ai.saveAnalysis({ clientId: client.id, pageUrl: result.url, source, result });
     if (!aid) return fail(SAVE_FAIL);
-    return c.redirect(analysisHref(client.id, aid), 303);
+    return { ok: true, aid };
+  }
+
+  app.post('/clientes/:id/eventos/ia', async (c) => {
+    const client = await load(c);
+    if (!client) return notFound(c);
+    const ai = port(c);
+    // Bytes contados no fluxo (não no Content-Length). Passou do limite: erro, mantendo o endereço digitado.
+    const read = await readCapped(c.req.raw, MAX_UPLOAD_BODY);
+    if (!read.ok) {
+      const typed = read.url.trim();
+      return page(c, client, { values: { url: typed.length <= MAX_URL ? typed : '', readGtm: true }, error: GTM_TOO_BIG, saved: await savedOf(c, client.id) }, 413);
+    }
+    const body = await formFields(c.req.url, c.req.raw.headers, read.bytes);
+    const text = (k: string) => (typeof body[k] === 'string' ? (body[k] as string) : '');
+    const rawUrl = text('url').trim();
+    const values: IaValues = { url: rawUrl.length <= MAX_URL ? rawUrl : '', readGtm: text('read_gtm') === '1' };
+
+    if (!(await ai.keyHint())) return c.html(iaNoKeyPage(await h.clientView(c, client), await savedOf(c, client.id)));
+    const out = await analyzeUrl(c, client, rawUrl, values.readGtm, () => readGtmFile(body.gtm_file));
+    if (out.ok) return c.redirect(analysisHref(client.id, out.aid), 303);
+    if ('noKey' in out) return c.html(iaNoKeyPage(await h.clientView(c, client), await savedOf(c, client.id)));
+    return page(c, client, { values, error: out.error, saved: await savedOf(c, client.id) }, out.status);
   });
 
   /** Aprovar/Adicionar/Excluir: no máximo 64 KB de corpo (contados no fluxo), antes de qualquer leitura. */
@@ -996,6 +1011,7 @@ export function mountIa(app: Hono<AppEnv>, h: IaHelpers): void {
     // Volta com as caixas como o usuário deixou.
     const kept = { ...found, analysis: { ...analysis, result: keepPicked(analysis.result, picked) } };
     if (items.length === 0) return showAnalysis(c, kept, { approveError: 'Marque pelo menos um evento.' }, 422);
+    if (activeKinds(client.platforms).length === 0) return showAnalysis(c, kept, { approveError: NO_PLATFORM }, 422);
     const res = await port(c).approve({ clientId: client.id, items });
     if (!res.ok) return showAnalysis(c, kept, { approveError: res.message }, 422);
     return c.redirect(`${analysisHref(client.id, analysis.id)}?ok=eventos&n=${res.created}&v=${res.version}`, 303);
@@ -1045,6 +1061,42 @@ export function mountIa(app: Hono<AppEnv>, h: IaHelpers): void {
     const conv = kind === 'google_ads' ? `&c=${res.conversions}&d=${res.discarded}` : '';
     return c.redirect(`${analysisHref(client.id, analysis.id)}?ok=plat&k=${kind}${conv}&v=${pub.version}`, 303);
   });
+
+  const analyzeNewClient: NewClientAnalysis = async (c, clientId, site, readGtm, gtm) => {
+    const url = `https://${site}/`;
+    const client = await c.var.deps.data.getClient(clientId);
+    if (!client) return c.redirect(iaBase(clientId), 303);
+    const out = await analyzeUrl(c, client, url, readGtm, async () => ({ ok: true, ...(gtm ? { gtm } : {}) }), [NEW_CLIENT_KEY]);
+    if (out.ok) return c.redirect(analysisHref(client.id, out.aid), 303);
+    const why = 'noKey' in out ? 'não há chave de IA salva. Cole a sua chave em Configurações gerais.' : out.error;
+    return page(c, client, { values: { url, readGtm }, error: `O cliente foi criado. A análise não deu certo: ${why}`, saved: [] }, 'noKey' in out ? 422 : out.status);
+  };
+  return { analyzeNewClient };
+}
+
+type GtmRead = { ok: true; gtm?: GtmSummary | undefined } | { ok: false; error: string };
+type AnalyzeOutcome = { ok: true; aid: string } | { ok: false; error: string; status: 422 | 429 } | { ok: false; noKey: true };
+
+/** Arquivo exportado do GTM (opcional): só JSON de até 500 KB. Sem arquivo = ok sem GTM. */
+export async function readGtmFile(file: unknown): Promise<GtmRead> {
+  if (!(file instanceof File) || file.size === 0) return { ok: true };
+  if (file.size > MAX_GTM_FILE) return { ok: false, error: GTM_TOO_BIG };
+  if (!/\.json$/i.test(file.name) && !/json/i.test(file.type)) return { ok: false, error: AI_ERROR_MESSAGES.gtm_invalido };
+  try {
+    return { ok: true, gtm: parseGtmExport(JSON.parse(await file.text())) };
+  } catch {
+    return { ok: false, error: `${AI_ERROR_MESSAGES.gtm_invalido} Envie o arquivo de novo.` };
+  }
+}
+
+/** Campos de um corpo já lido (multipart ou urlencoded); corpo inválido = nenhum campo. */
+export async function formFields(url: string, headers: Headers, bytes: Uint8Array): Promise<Record<string, string | File>> {
+  try {
+    const fd = await new Request(url, { method: 'POST', headers, body: bytes }).formData();
+    return Object.fromEntries([...fd.entries()].map(([k, v]) => [k, v as string | File]));
+  } catch {
+    return {};
+  }
 }
 
 /**

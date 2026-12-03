@@ -141,3 +141,45 @@ describe('vários pixels Meta e plataformas só do navegador', () => {
     ]);
   });
 });
+
+describe('cliente sem Meta (só Google Ads e OpenAI, que vão pelo navegador)', () => {
+  /** Config sem bloco `meta` e eventos sem destino Meta; nenhum destino com envio pelo servidor. */
+  function semMeta(): FakeTables {
+    const t = tables();
+    const cfg = t.config_versions![0]!.config as Record<string, unknown>;
+    delete cfg.meta;
+    cfg.events = [{ ...leadDef, destinations: { google_ads: leadDef.destinations.google_ads, openai: leadDef.destinations.openai } }];
+    t.destinations = t.destinations!.filter((d) => d.kind !== 'meta');
+    return t;
+  }
+
+  it('evento do site: aceito, nenhuma entrega e nenhum erro', async () => {
+    const t = semMeta();
+    const db = makeFakeDb(t);
+    const client = (await resolveClient('t.a.com.br', db, NOW))!;
+    expect(client.config.meta).toBeUndefined();
+    expect(client.destinations.map((d) => d.kind)).toEqual(['google_ads']);
+    t.events!.push({ client_id: 'cli-a', event_id: E1, event_name: 'lead', payload: {} });
+    const wire: WireEvent = { event_id: E1, key: 'lead', time: NOW, url: 'https://www.a.com.br/' };
+    const r = await enrichAndQueue(db, client, wire, ctx());
+    expect(r.deliveryIds).toEqual([]);
+    expect(t.deliveries).toEqual([]);
+  });
+
+  it('webhook de compra: processado, Meta "none" e nenhuma entrega', async () => {
+    const t = semMeta();
+    const db = makeFakeDb(t);
+    const pending: Promise<unknown>[] = [];
+    const ectx = { waitUntil: (p: Promise<unknown>) => void pending.push(p), passThroughOnException: () => {} } as unknown as ExecutionContext;
+    const req = new Request(`https://t.motor.test/w/hotmart/${TOKEN}`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'cf-connecting-ip': '54.94.1.2' },
+      body: JSON.stringify(hotmartApproved),
+    });
+    const res = await handleWebhook(req, {} as Env, ectx, 'hotmart', TOKEN, { db, now: () => NOW, dispatchNow: vi.fn<DispatchFn>(async () => {}) });
+    await Promise.all(pending);
+    expect(res.status).toBe(200);
+    expect(await res.json()).toMatchObject({ ok: true, result: 'processed', meta: 'none' });
+    expect(t.deliveries).toEqual([]);
+  });
+});

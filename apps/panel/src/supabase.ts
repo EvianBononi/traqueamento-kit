@@ -1,11 +1,13 @@
 import { createClient } from '@supabase/supabase-js';
 import {
   addSite,
+  cancelSwap,
   checkPlatform,
   configIsValid,
   createPlatform,
   deleteClient,
   deleteEvent,
+  finishSwap,
   MODES,
   readConfigEvents,
   readEventSwitches,
@@ -21,6 +23,7 @@ import {
   setEventEnabled,
   simulateGhlLead,
   simulatePurchase,
+  startSwap,
   updatePlatform,
   type AdminDb,
   type Mode,
@@ -107,7 +110,7 @@ function navFromRows(rows: Row[]): NavData {
   return { clients, last };
 }
 
-const CLIENT_COLUMNS = 'id, name, published_version, webhook_token, client_hostnames(hostname, mode, allowed_origins, created_at), destinations(id, kind, label, public_config, enabled)';
+const CLIENT_COLUMNS = 'id, name, published_version, webhook_token, client_hostnames(hostname, mode, allowed_origins, created_at, replaces), destinations(id, kind, label, public_config, enabled)';
 
 export function createDeps(env: Env): Deps {
   const service = createClient(env.SUPABASE_URL, env.SUPABASE_SERVICE_KEY, opts);
@@ -185,7 +188,7 @@ export function createDeps(env: Env): Deps {
         config = (res.data as Row[] | null)?.[0]?.config ?? null;
       }
       const origins = (h: Row | undefined) => (Array.isArray(h?.allowed_origins) ? (h.allowed_origins as unknown[]).map(String) : []);
-      const sites = hostRows(row.client_hostnames).map((h) => ({ hostname: String(h.hostname), mode: modeOf(h.mode), allowedOrigins: origins(h) }));
+      const sites = hostRows(row.client_hostnames).map((h) => ({ hostname: String(h.hostname), mode: modeOf(h.mode), allowedOrigins: origins(h), replaces: str(h.replaces) }));
       const platforms = readPlatforms((row.destinations as Row[] | null) ?? []);
       const metas = platforms.flatMap((p) => (p.kind === 'meta' ? [p] : []));
       const meta = metas[0];
@@ -325,6 +328,9 @@ export function createDeps(env: Env): Deps {
     deleteClient: (id) => deleteClient(db, id),
     addSite: (input) => addSite(db, input),
     removeSite: (clientId, hostname) => removeSite(db, clientId, hostname),
+    startSwap: (input) => startSwap(db, input),
+    cancelSwap: (clientId, from) => cancelSwap(db, clientId, from),
+    finishSwap: (clientId, from) => finishSwap(db, clientId, from),
   };
 
   return { auth, data, admin, motorHost: env.MOTOR_HOST, ai: createAiPort(db, boundFetch) };

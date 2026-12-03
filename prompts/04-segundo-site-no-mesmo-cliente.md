@@ -51,6 +51,17 @@ Roteiro:
 10. Se um dia eu quiser tirar o site: "Instalação" > no bloco dele, "Remover" > "Sim, remover". A linha do script para de funcionar nas páginas dele. O site principal não pode ser removido. O endereço de traqueamento continua ligado ao motor, o que não atrapalha; para desligar também, siga "Sites em outros domínios" no AGENTS.md.
 ```
 
+## Trocar o endereço de traqueamento de um site
+
+**Quando usar:** você conseguiu o acesso ao domínio do cliente e quer passar um site de **Sem DNS** (endereço em um domínio seu) para **Completo** (`t.<site>`), ou precisa fazer o contrário. Vale para qualquer site do cliente, inclusive o principal.
+
+No painel: "Instalação" > no bloco do site, "Trocar endereço" > "Endereço novo do traqueamento" > "Criar endereço novo". O endereço atual continua funcionando até você remover, e nenhuma visita se perde. Depois, siga os passos que a tela mostra:
+
+1. Ligar o endereço novo ao motor com `pnpm dominio <endereço novo>`. O domínio desse endereço precisa estar na conta da Cloudflare de quem instalou o sistema.
+2. Trocar a linha no site: tirar a antiga e colar a nova (botão "Copiar linha" do endereço novo).
+3. Abrir o site e conferir em "Acompanhamento" se os eventos chegam.
+4. "Remover endereço antigo" > "Sim, remover endereço antigo". Para desistir antes disso, "Cancelar troca".
+
 ## Depois disso
 
 Confira os eventos do site novo com o [`09-conferir-se-esta-funcionando.md`](09-conferir-se-esta-funcionando.md).

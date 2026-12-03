@@ -142,7 +142,8 @@ describe('idas ao Supabase por página (supabase-js de verdade, fetch falso)', (
       const isClientPage = path.startsWith('/clientes/') && path !== '/clientes/novo';
       expect(warm.depth).toBeLessThanOrEqual(isClientPage ? 2 : 1);
       // O Acompanhamento lê também o resumo do período (tk_panel_summary), em paralelo.
-      expect(warm.requests).toBeLessThanOrEqual(isClientPage ? (name === 'acompanhamento' ? 5 : 4) : 1);
+      // O Novo cliente lê também se há chave de IA salva (opção "Configurar com IA"), em paralelo.
+      expect(warm.requests).toBeLessThanOrEqual(isClientPage ? (name === 'acompanhamento' ? 5 : 4) : name === 'novo cliente' ? 2 : 1);
       // Frio: getUser e membro em paralelo (+1 ida).
       expect(cold.depth).toBeLessThanOrEqual(warm.depth + 1);
     }

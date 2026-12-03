@@ -262,6 +262,9 @@ function setup(
       },
       addSite: async () => ({ ok: true }),
       removeSite: async () => ({ ok: true }),
+      startSwap: async () => ({ ok: true }),
+      cancelSwap: async () => ({ ok: true }),
+      finishSwap: async () => ({ ok: true }),
     },
   };
   const app = createApp(() => deps, { now: () => NOW });
@@ -535,7 +538,7 @@ describe('página do cliente', () => {
     expect(body).toContain('&lt;script async src=&quot;https://t.clinica.com.br/s.js&quot;&gt;&lt;/script&gt;');
     expect(body).toContain('t.motor.test'); // destino do CNAME
     expect(body).toContain('Ela cuida das plataformas cadastradas: Meta, GA4, Google Ads e OpenAI Ads.');
-    expect(body).toContain('aparecem em Testar eventos e continuam contando na Meta. Para testar sem misturar com campanhas, use um Pixel só de teste.');
+    expect(body).toContain('aparecem em Testar eventos. O teste é um evento de verdade: conta no GA4 e no Google Ads deste cliente, e na Meta mesmo com o código de teste. Para testar sem misturar com campanhas, use plataformas só de teste.');
     expect(body).not.toContain('não entram nas campanhas');
     expect(body).toContain('Copiar');
     expect(body).toContain('Cliente criado');
@@ -1188,9 +1191,9 @@ describe('Eventos: correções da revisão', () => {
 
   it('I6: remover a última plataforma de um tipo lista os eventos que perdem o destino', async () => {
     const body = await (await setup().req(`${P}/${GA4_ID}/editar`, authed)).text();
-    expect(body).toContain('É a última Google Analytics 4 do cliente: os eventos Lead, Contato pelo WhatsApp, Agendamento deixam de enviar para ela.');
+    expect(body).toContain('É a última plataforma Google Analytics 4 do cliente: ela sai de todos os eventos (Lead, Contato pelo WhatsApp, Agendamento).');
     const two = await (await setup({ twoPixels: true }).req(`${P}/${META_ID}/editar`, authed)).text();
-    expect(two).not.toContain('É a última Meta');
+    expect(two).not.toContain('É a última plataforma Meta');
   });
 
   it('I3: rótulo trocado e a publicação falhou duas vezes: mensagem explícita', async () => {

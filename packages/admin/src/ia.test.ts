@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { PublishedConfig } from '@tk/core';
-import { addAiPlatform, aiEventToForm, approveAiEvents, existingFor, linkAdsConversion, readConfigEvents, readPlatforms, buildConfig, DEFAULT_LEAD_SELECTOR, WHATSAPP_URL_CONTAINS, type AiEvent } from './index';
+import { addAiPlatform, aiEventToForm, approveAiEvents, NO_PLATFORM, existingFor, linkAdsConversion, readConfigEvents, readPlatforms, buildConfig, DEFAULT_LEAD_SELECTOR, WHATSAPP_URL_CONTAINS, type AiEvent } from './index';
 import { memDb, type Row } from './memdb.testutil';
 
 const CLIENT = '123e4567-e89b-42d3-a456-426614174000';
@@ -116,14 +116,16 @@ describe('approveAiEvents', () => {
     expect(forged).toEqual({ ok: false, message: '"x" não pôde ser criado: Escolha uma conversão da lista. Desmarque este item e aprove de novo.' });
   });
 
-  it('nada marcado, limite de eventos e cliente sem Pixel da Meta', async () => {
+  it('nada marcado, limite de eventos, cliente sem Meta (vale) e cliente sem plataforma (não vale)', async () => {
     expect(await approveAiEvents(db([META]).db, { clientId: CLIENT, items: [] })).toEqual({ ok: false, message: 'Marque pelo menos um evento.' });
     const many = Array.from({ length: 28 }, (_, i) => ({ title: `e${i}`, event: { ...LEAD, label: `Evento ${i}`, trigger: { type: 'form_submit' as const, form_selector: `#f${i}` } } }));
     const res = await approveAiEvents(db([META]).db, { clientId: CLIENT, items: many });
     expect(res.ok).toBe(false);
     expect(!res.ok && res.message).toContain('mais de 30 eventos');
     const noMeta = await approveAiEvents(db([GA4]).db, { clientId: CLIENT, items: [{ title: 'x', event: LEAD }] });
-    expect(noMeta).toEqual({ ok: false, message: 'Cadastre o Pixel da Meta antes de publicar.' });
+    expect(noMeta).toMatchObject({ ok: true, created: 1 });
+    const none = await approveAiEvents(db([]).db, { clientId: CLIENT, items: [{ title: 'x', event: LEAD }] });
+    expect(none).toEqual({ ok: false, message: NO_PLATFORM });
   });
 });
 

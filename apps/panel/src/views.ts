@@ -12,6 +12,7 @@ import {
   metaIsCustom,
   newEventForm,
   PLATFORM_NAMES,
+  siteRootDomain,
   TRIGGER_CHOICES,
   TRIGGER_LABELS,
   VISIT_KEY,
@@ -336,6 +337,10 @@ export type NewClientValues = {
   mode: string;
   leadFormSelector: string;
   leadPageContains: string;
+  /** "manual" (formulário de sempre) ou "ia" (cria e já analisa o site). */
+  modo?: 'manual' | 'ia' | undefined;
+  /** Opção IA: ler o GTM instalado na página (padrão: marcado). */
+  readGtm?: boolean | undefined;
 };
 
 export const EMPTY_NEW_CLIENT: NewClientValues = {
@@ -352,8 +357,23 @@ export const EMPTY_NEW_CLIENT: NewClientValues = {
 
 const ADVANCED_TEXT_FIELDS = ['hostname', 'origins', 'leadFormSelector', 'leadPageContains'] as const;
 
+/** Escolha "Cadastrar manualmente" / "Configurar com IA". Sem chave de IA salva, a opção IA fica desligada. */
+function newClientChoice(v: NewClientValues, aiReady: boolean, error?: string): H {
+  const ia = v.modo === 'ia' && aiReady;
+  return html`<fieldset class="field">
+    <legend class="lbl">Como cadastrar</legend>
+    <div class="modes">
+      <label class="mode"><input type="radio" name="modo" value="manual"${ia ? '' : raw(' checked')}><span><b>Cadastrar manualmente</b>Você informa o Pixel da Meta (se houver) e cadastra o resto em Plataformas.</span></label>
+      <label class="mode${aiReady ? '' : ' off'}"><input type="radio" name="modo" value="ia"${ia ? raw(' checked') : ''}${aiReady ? '' : raw(' disabled')}><span><b>Configurar com IA: ler o site e sugerir tudo</b>${aiReady
+        ? 'Cria o cliente, lê a página inicial do site e mostra as plataformas e os eventos encontrados. Você aprova um por um.'
+        : html`<a href="/geral">Cole a sua chave em Configurações gerais</a> para usar esta opção.`}</span></label>
+    </div>
+    ${fieldError(error)}
+  </fieldset>`;
+}
+
 /** O token nunca é devolvido no formulário: se houver erro, o usuário digita de novo. */
-export function newClientPage(nav: NavCtx, v: NewClientValues, errors: Record<string, string>, flash: Flash): H {
+export function newClientPage(nav: NavCtx, v: NewClientValues, errors: Record<string, string>, flash: Flash, aiReady = false): H {
   const modeValue = v.mode || 'completo';
   const modes = (Object.keys(MODE_INFO) as Mode[]).map((m) => {
     const info = MODE_INFO[m];
@@ -369,10 +389,10 @@ export function newClientPage(nav: NavCtx, v: NewClientValues, errors: Record<st
     'Novo cliente',
     nav,
     html`<h1 class="h-page">Novo cliente</h1>
-<p class="lead" style="margin-top:6px">Cinco informações e pronto. O painel monta o resto, publica e mostra a linha do script.</p>
+<p class="lead" style="margin-top:6px">Nome e site e pronto. O painel monta o resto, publica e mostra a linha do script.</p>
 ${banner(flash)}
-${hasErrors ? banner({ kind: 'error', text: 'Corrija os campos marcados. Por segurança, digite o token de novo.' }) : ''}
-<form method="post" action="/clientes/novo">
+${hasErrors ? banner({ kind: 'error', text: v.modo === 'ia' ? 'Corrija os campos marcados.' : 'Corrija os campos marcados. Por segurança, digite o token de novo.' }) : ''}
+<form method="post" action="/clientes/novo" enctype="multipart/form-data">
 <div class="surface"><div class="section">
   <label class="field"><span class="lbl">Nome do cliente</span>
     <input class="input" name="name" required value="${v.name}" placeholder="Clínica Exemplo"${invalid(errors.name)}>
@@ -383,13 +403,24 @@ ${hasErrors ? banner({ kind: 'error', text: 'Corrija os campos marcados. Por seg
     <span class="help">Só o domínio, como aparece no navegador. Pode colar com https:// e www.</span>
     ${fieldError(errors.site)}
   </label>
-  <label class="field"><span class="lbl">ID do Pixel</span>
-    <input class="input num" name="pixelId" required inputmode="numeric" value="${v.pixelId}" placeholder="1234567890123456"${invalid(errors.pixelId)}>
+  ${newClientChoice(v, aiReady, errors.modo)}
+  <div class="so-ia">
+    <label class="field"><span class="lbl">Arquivo exportado do GTM <span class="opt">(opcional)</span></span>
+      <input class="input" type="file" name="gtm_file" accept=".json,application/json"${invalid(errors.gtm_file)}>
+      <span class="help">No GTM: Admin → Exportar contêiner. Até 500 KB.</span>
+      ${fieldError(errors.gtm_file)}
+    </label>
+    <label class="ia-check"><input type="checkbox" name="read_gtm" value="1"${v.readGtm === false ? '' : raw(' checked')}> Ler o GTM instalado na página, se houver</label>
+  </div>
+  <div class="so-manual">
+  <p class="ajuda" style="margin:16px 0 12px">Deixe em branco se o cliente não usa Meta. Dá para adicionar depois em Plataformas.</p>
+  <label class="field"><span class="lbl">ID do Pixel <span class="opt">(opcional)</span></span>
+    <input class="input num" name="pixelId" inputmode="numeric" value="${v.pixelId}" placeholder="1234567890123456"${invalid(errors.pixelId)}>
     <span class="help">No Gerenciador de Eventos da Meta, é o número do conjunto de dados (Pixel).</span>
     ${fieldError(errors.pixelId)}
   </label>
-  <label class="field"><span class="lbl">Token da API de Conversões</span>
-    <input class="input" type="password" name="token" required autocomplete="off" placeholder="EAA..."${invalid(errors.token)}>
+  <label class="field"><span class="lbl">Token da API de Conversões <span class="opt">(opcional)</span></span>
+    <input class="input" type="password" name="token" autocomplete="off" placeholder="EAA..."${invalid(errors.token)}>
     <span class="help">Fica guardado no cofre do banco. Depois de salvo, só aparecem o início e os 4 últimos caracteres.</span>
     ${fieldError(errors.token)}
   </label>
@@ -398,6 +429,7 @@ ${hasErrors ? banner({ kind: 'error', text: 'Corrija os campos marcados. Por seg
     <span class="help warn">Use só para testar e apague depois. Com ele, os eventos aparecem em Testar eventos, no Gerenciador de Eventos, e continuam contando na Meta. Para testar sem misturar com campanhas, use um Pixel só de teste.</span>
     ${fieldError(errors.testEventCode)}
   </label>
+  </div>
 </div>
 <div class="section">
   <details ${openAdvanced ? 'open' : ''}>
@@ -431,7 +463,8 @@ ${hasErrors ? banner({ kind: 'error', text: 'Corrija os campos marcados. Por seg
   </details>
 </div></div>
 <div class="actions">
-  <button class="btn btn-lg">Criar e publicar</button>
+  <button class="btn btn-lg so-manual">Criar e publicar</button>
+  ${aiReady ? html`<button class="btn btn-lg btn-ia so-ia">Criar e analisar</button>` : ''}
   <a class="btn btn-quiet" href="/">Cancelar</a>
 </div>
 </form>`,
@@ -464,6 +497,8 @@ export type ClientView = {
   /** Tela Acompanhamento: corpo pronto (montado em acompanhamento.ts). */ page?: H;
   /** Instalação: "+ Adicionar site" com o que foi digitado e os erros (formulário aberto). */
   siteForm?: { values: { site: string; hostname: string }; errors: Record<string, string> };
+  /** Instalação: "Trocar endereço" de um site (`from`) com o que foi digitado e o erro (formulário aberto). */
+  swapForm?: { from: string; hostname: string; error: string };
 };
 
 const SIGNAL_SIZE = 20;
@@ -490,7 +525,7 @@ function signal(v: ClientView): H {
   const health = healthOf(last, now);
   let text: H;
   if (!last) {
-    text = html`<p class="signal-text is-idle">Nenhum evento ainda. Instale a linha do script${client.testEventCode ? ' ou use Testar agora' : ' no site do cliente'}.</p>`;
+    text = html`<p class="signal-text is-idle">Nenhum evento ainda. Instale a linha do script${canTest(client) ? ' ou use Testar agora' : ' no site do cliente'}.</p>`;
   } else if (health === 'failed') {
     text = html`<p class="signal-text is-failed">${icon('x', 'i-sm')}O último evento não foi entregue (${ago(last.time, now)}). Confira as Plataformas.</p>`;
   } else if (health === 'live') {
@@ -527,9 +562,22 @@ export function clientSites(c: ClientDetail): ClientSite[] {
   return c.hostname ? [{ hostname: c.hostname, mode: c.mode, allowedOrigins: c.allowedOrigins }] : [];
 }
 
-/** Domínio de cada site do cliente, na mesma ordem (o principal primeiro). */
+/** Domínio de cada site do cliente, na mesma ordem (o principal primeiro). O endereço novo de uma troca não conta como outro site. */
 export function clientDomains(c: ClientDetail): string[] {
-  return clientSites(c).map((x) => originSite(x.allowedOrigins) ?? x.hostname);
+  return clientSites(c)
+    .filter((x) => !x.replaces)
+    .map((x) => originSite(x.allowedOrigins) ?? x.hostname);
+}
+
+/** Instalação → Teste de um cliente sem Pixel da Meta: a página de teste abre sem código de teste. */
+function noMetaTest(v: ClientView): H {
+  return html`<p class="lead">${NO_META_TEST} ${realTestWarning(false)}</p>
+    <ol class="steps">
+      <li><span>Clique em <b>Testar agora</b>. Abre em outra aba.</span></li>
+      <li><span>Preencha e envie o formulário da página de teste.</span></li>
+      <li><span>Volte aqui: o Sinal mostra o PageView e o Lead.</span></li>
+    </ol>
+    <div class="actions">${testButton(v, 'btn')}</div>`;
 }
 
 function testButton(v: ClientView, cls = 'btn btn-lg'): H {
@@ -547,12 +595,24 @@ function clientHead(v: ClientView): H {
       ? html`<span>${domains.join(' · ')}</span>`
       : html`${site ? html`<span>${site}</span>` : ''}${c.hostname ? html`<span>Script em ${c.hostname}</span>` : ''}`}</p>
   </div>
-  ${c.testEventCode
+  ${canTest(c)
     ? testButton(v)
     : html`<a class="head-link" href="${sectionHref(c.id, 'plataformas')}">Adicione um código de teste</a>`}
 </div>
 ${signal(v)}`;
 }
+
+/** Cliente com algum Pixel da Meta cadastrado (ligado ou não). */
+export const hasMeta = (c: Pick<ClientDetail, 'platforms'>): boolean => c.platforms.some((p) => p.kind === 'meta');
+/** A página de teste abre: com código de teste em todos os pixels da Meta, ou sem Pixel da Meta. */
+export const canTest = (c: Pick<ClientDetail, 'platforms' | 'testEventCode'>): boolean => Boolean(c.testEventCode) || !hasMeta(c);
+/** O teste é um evento de verdade: GA4 e Google Ads não têm marca de teste; a Meta conta mesmo com o código. */
+export function realTestWarning(meta: boolean): string {
+  return `O teste é um evento de verdade: conta no GA4 e no Google Ads deste cliente${meta ? ', e na Meta mesmo com o código de teste' : ''}. Para testar sem misturar com campanhas, use plataformas só de teste.`;
+}
+export const NO_META_TEST = 'Este cliente não tem Pixel da Meta: o teste mostra os eventos só no painel e nas plataformas do navegador.';
+/** Simular compra/lead vai para a Meta com a marca de teste: sem Pixel com código de teste, não simula. */
+export const SIMULATE_NEEDS_PIXEL = 'Para simular, cadastre um Pixel da Meta com código de teste em Plataformas.';
 
 export const TEST_CODE_WARNING = 'Código de teste ativo: os eventos aparecem em Testar eventos, no Gerenciador de Eventos, e continuam contando na Meta. Remova quando terminar de testar.';
 
@@ -589,9 +649,12 @@ export const LOGOS: Record<PlatformKind, string> = { meta: 'meta', ga4: 'googlea
 export const LOGO_FILES = ['meta', 'googleanalytics', 'googleads', 'openai', 'tiktok', 'linkedin', 'taboola', 'outbrain', 'pinterest'] as const;
 export const logoSrc = (name: string) => `/vendor/logos/${name}.svg`;
 
-/** Eventos que perdem o destino se esta for a última plataforma ativa do tipo (confirmação de remover). */
-function losingEvents(c: ClientDetail, p: ClientPlatform): string[] {
-  if (c.platforms.some((q) => q.id !== p.id && q.kind === p.kind && q.enabled)) return [];
+/**
+ * Confirmação de remover: null = há outra plataforma ativa do mesmo tipo; senão, os eventos que perdem o
+ * destino (o tipo sai de todos os eventos ao republicar).
+ */
+function losingEvents(c: ClientDetail, p: ClientPlatform): string[] | null {
+  if (c.platforms.some((q) => q.id !== p.id && q.kind === p.kind && q.enabled)) return null;
   return c.eventList.filter((e) => e.destinations[p.kind]?.enabled).map(eventDisplayName);
 }
 
@@ -728,7 +791,7 @@ function conversionsBlock(base: string, p: ClientPlatform & { kind: 'google_ads'
 </div>`;
 }
 
-function platformCard(base: string, p: ClientPlatform, ui: PlatformsUi, uses: Map<string, string[]>, losing: string[] = []): H {
+function platformCard(base: string, p: ClientPlatform, ui: PlatformsUi, uses: Map<string, string[]>, losing: string[] | null = null): H {
   const editing = ui.open === 'editar' && ui.id === p.id ? ui : null;
   const result = ui.open === 'resultado' && ui.id === p.id ? ui.result : null;
   const canTest = p.kind === 'meta' || p.kind === 'ga4';
@@ -752,7 +815,9 @@ function platformCard(base: string, p: ClientPlatform, ui: PlatformsUi, uses: Ma
 <details class="remover">
   <summary>Remover plataforma</summary>
   <p class="muted small">Os dados deste cliente deixam de ir para ${p.kind === 'meta' ? 'este pixel' : 'esta plataforma'}${p.kind === 'meta' || p.kind === 'ga4' ? ' e a chave guardada é apagada' : ''}. Não dá para desfazer.</p>
-  ${losing.length ? html`<p class="small warn">É a última ${PLATFORM_NAMES[p.kind]} do cliente: ${losing.length === 1 ? 'o evento' : 'os eventos'} ${losing.join(', ')} ${losing.length === 1 ? 'deixa' : 'deixam'} de enviar para ela.</p>` : ''}
+  ${losing
+    ? html`<p class="small warn">É a última plataforma ${PLATFORM_NAMES[p.kind]} do cliente: ela sai de todos os eventos${losing.length ? ` (${losing.join(', ')})` : ''}.${p.kind === 'google_ads' ? '' : ' Se cadastrar outra depois, ela volta para a Visita, o Lead e o Contato pelo WhatsApp.'}</p>`
+    : ''}
   <form method="post" action="${base}/${p.id}/remover"><button class="btn btn-danger">Sim, remover</button></form>
 </details>`
     : ''}
@@ -851,8 +916,58 @@ function dnsNote(c: Pick<ClientSite, 'hostname' | 'mode'>, motorHost: string): H
   }
 }
 
+const MODE_TEXT: Record<'completo' | 'sem_dns', string> = {
+  completo: 'Completo: o domínio do site precisa estar na conta da Cloudflare de quem instalou o sistema',
+  sem_dns: 'Sem DNS: mede pior no Safari',
+};
+
+/** "Trocar endereço" de um site: endereço novo (sugestão t.<site> quando hoje é Sem DNS) e o modo que vai valer. */
+function swapForm(v: ClientView, x: ClientSite, domain: string): H {
+  const f = v.swapForm?.from === x.hostname ? v.swapForm : null;
+  const root = siteRootDomain(domain.replace(/^www\./, ''));
+  const value = f ? f.hostname : x.mode === 'sem_dns' ? `t.${domain.replace(/^www\./, '')}` : '';
+  return html`<details class="troca-form"${f ? raw(' open') : ''}>
+  <summary>Trocar endereço</summary>
+  ${f?.error ? banner({ kind: 'error', text: f.error }) : ''}
+  <form method="post" action="${sectionHref(v.client.id, 'instalacao')}/sites/${x.hostname}/trocar">
+    <label class="field"><span class="lbl">Endereço novo do traqueamento</span>
+      <input class="input" name="hostname" required value="${value}" placeholder="t.${root}" maxlength="253" autocapitalize="off" spellcheck="false"${invalid(f?.error)}>
+    </label>
+    <p class="small">Modo que vai valer:</p>
+    <ul class="modos small">
+      <li>Endereço terminado em <b>${root}</b>: ${MODE_TEXT.completo}.</li>
+      <li>Endereço de outro domínio: ${MODE_TEXT.sem_dns}.</li>
+    </ul>
+    <p class="note small">O endereço atual continua funcionando até você remover. Nenhuma visita se perde na troca.</p>
+    <div class="actions"><button class="btn">Criar endereço novo</button></div>
+  </form>
+</details>`;
+}
+
+/** Troca pendente: endereço novo, a linha nova com Copiar, os 4 passos, "Remover endereço antigo" e "Cancelar troca". */
+function swapBlock(v: ClientView, from: ClientSite, next: ClientSite, id: string): H {
+  const base = `${sectionHref(v.client.id, 'instalacao')}/sites/${from.hostname}/trocar`;
+  const label = next.mode === 'completo' ? 'Completo' : next.mode === 'sem_dns' ? 'Sem DNS' : (next.mode ?? '');
+  return html`<div class="troca">
+  <p><b>Endereço novo: ${next.hostname} (${label})</b>, aguardando a troca da linha no site.</p>
+  <div class="code-line">
+    <code id="${id}">${buildScriptTag(next.hostname)}</code>
+    <button type="button" class="btn" data-copy="${id}">${icon('copy', 'i-sm')}Copiar linha</button>
+  </div>
+  <ol class="steps">
+    <li><span>Ligue o endereço novo ao motor com o comando <code>pnpm dominio ${next.hostname}</code>. O domínio do endereço novo precisa estar na conta da Cloudflare de quem instalou o sistema.</span></li>
+    <li><span>Troque a linha no site: tire a linha com ${from.hostname} e cole a linha nova acima.</span></li>
+    <li><span>Abra o site e confira em <a href="${sectionHref(v.client.id, 'acompanhamento')}">Acompanhamento</a> se os eventos chegam.</span></li>
+    <li><span>Remova o endereço antigo.</span></li>
+  </ol>
+  <details class="remover"><summary>Remover endereço antigo</summary><p>Remover ${from.hostname}? A linha antiga para de funcionar nas páginas que ainda a usam. Faça isso só depois de conferir o passo 3.</p>
+    <form method="post" action="${base}/concluir"><button class="btn btn-danger">Sim, remover endereço antigo</button></form></details>
+  <form method="post" action="${base}/cancelar" class="cancelar"><button class="btn btn-quiet">Cancelar troca</button></form>
+</div>`;
+}
+
 /** Um site: domínio, "script em", a linha com Copiar e a nota de DNS do modo dele; os outros têm Remover. */
-function siteBlock(v: ClientView, x: ClientSite, i: number): H {
+function siteBlock(v: ClientView, x: ClientSite, i: number, next: ClientSite | undefined): H {
   const id = i === 0 ? 'script-line' : `script-line-${i + 1}`;
   const domain = originSite(x.allowedOrigins) ?? x.hostname;
   return html`<li class="site">
@@ -862,11 +977,20 @@ function siteBlock(v: ClientView, x: ClientSite, i: number): H {
     <button type="button" class="btn" data-copy="${id}">${icon('copy', 'i-sm')}Copiar linha</button>
   </div>
   <p class="note small">${dnsNote(x, v.motorHost)}</p>
-  ${i === 0
+  ${next ? swapBlock(v, x, next, `${id}-novo`) : swapForm(v, x, domain)}
+  ${i === 0 || next
     ? ''
     : html`<details class="remover"><summary>Remover</summary><p>Remover ${domain}? A linha do script para de funcionar nas páginas dele.</p>
     <form method="post" action="${sectionHref(v.client.id, 'instalacao')}/sites/${x.hostname}/remover"><button class="btn btn-danger">Sim, remover</button></form></details>`}
 </li>`;
+}
+
+/** Sites da lista: o endereço novo de uma troca aparece dentro do site que ele substitui. */
+function siteList(v: ClientView): H[] {
+  const all = clientSites(v.client);
+  return all
+    .filter((x) => !x.replaces || !all.some((y) => y.hostname === x.replaces))
+    .map((x, i) => siteBlock(v, x, i, all.find((y) => y.replaces === x.hostname)));
 }
 
 /** "+ Adicionar site": site e endereço do traqueamento (opcional, padrão t.<site>). Sem JS: <details>. */
@@ -900,13 +1024,15 @@ export function installPage(v: ClientView): H {
     <h2>1. Cole o script no site</h2>
     <p class="lead">Uma linha só, no cabeçalho de todas as páginas, antes de fechar o &lt;/head&gt;. Ela cuida das plataformas cadastradas: Meta, GA4, Google Ads e OpenAI Ads.</p>
     <h3 class="sites-h">Sites deste cliente</h3>
-    <ul class="sites">${clientSites(c).map((x, i) => siteBlock(v, x, i))}</ul>
+    <ul class="sites">${siteList(v)}</ul>
     ${addSiteForm(v)}
   </div>
   <div class="section">
     <h2>2. Teste</h2>
-    ${c.testEventCode
-      ? html`<p class="lead">Uma página com o script deste cliente, só para gerar eventos de teste. Eles vão para a Meta com o código ${c.testEventCode}, aparecem em Testar eventos e continuam contando na Meta. Para testar sem misturar com campanhas, use um Pixel só de teste.</p>
+    ${!hasMeta(c)
+      ? noMetaTest(v)
+      : c.testEventCode
+      ? html`<p class="lead">Uma página com o script deste cliente, só para gerar eventos de teste. Eles vão para a Meta com o código ${c.testEventCode}, aparecem em Testar eventos. ${realTestWarning(true)}</p>
     <ol class="steps">
       <li><span>Clique em <b>Testar agora</b>. Abre em outra aba.</span></li>
       <li><span>Preencha e envie o formulário da página de teste. Guarde o e-mail que você usou.</span></li>
@@ -1007,7 +1133,9 @@ ${token
       </fieldset>
       <div class="actions">${c.testEventCode
         ? html`<button class="btn">${icon('cart', 'i-sm')}Simular compra</button><button class="btn" formaction="/clientes/${c.id}/webhooks/simular-lead">Simular lead (GHL)</button><span class="muted small">Vai com o código de teste: aparece em Testar eventos e continua contando na Meta. Para testar sem misturar com campanhas, use um Pixel só de teste.</span>`
-        : html`<button class="btn" disabled>${icon('cart', 'i-sm')}Simular compra</button><button class="btn" disabled>Simular lead (GHL)</button><span class="small warn">Para simular, adicione um código de teste no pixel da Meta em <a href="${sectionHref(c.id, 'plataformas')}">Plataformas</a>. Sem ele, a compra de teste não chega à Meta.</span>`}</div>
+        : html`<button class="btn" disabled>${icon('cart', 'i-sm')}Simular compra</button><button class="btn" disabled>Simular lead (GHL)</button>${hasMeta(c)
+          ? html`<span class="small warn">Para simular, adicione um código de teste no pixel da Meta em <a href="${sectionHref(c.id, 'plataformas')}">Plataformas</a>. Sem ele, a compra de teste não chega à Meta.</span>`
+          : html`<span class="small warn">Para simular, cadastre um Pixel da Meta com código de teste em <a href="${sectionHref(c.id, 'plataformas')}">Plataformas</a>.</span>`}`}</div>
     </form>
   </div>
 </div>`
@@ -1296,7 +1424,7 @@ export const SECTION_PAGES: Record<Section, (v: ClientView) => H> = {
  * Página pública (host de teste) com o script do cliente em modo de teste (`data-tk-test`: sem Pixel do
  * navegador) e um formulário. Não mostra nada além do nome. Sem Tailwind: CSS próprio, inline.
  */
-export function testPage(c: { name: string; hostname: string }): H {
+export function testPage(c: { name: string; hostname: string; noMeta?: boolean }): H {
   return html`<!doctype html>
 <html lang="pt-BR">
 <head>
@@ -1327,6 +1455,8 @@ export function testPage(c: { name: string; hostname: string }): H {
   <p class="tag">Página de teste do traqueamento</p>
   <h1>${c.name}</h1>
   <p class="muted">Esta página já carregou o script do cliente (PageView). Preencha e envie o formulário para gerar um Lead de teste.</p>
+  ${c.noMeta ? html`<p class="muted">${NO_META_TEST}</p>` : ''}
+  <p class="muted">${realTestWarning(!c.noMeta)}</p>
   <form id="form-teste" method="post" action="javascript:void 0">
     <label>Nome <input name="nome" autocomplete="name" required></label>
     <label>E-mail <input type="email" name="email" autocomplete="email" required></label>
