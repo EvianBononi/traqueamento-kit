@@ -460,3 +460,23 @@ describe('robustez e depuração', () => {
     }
   });
 });
+
+describe('endereço automático (?c= no src)', () => {
+  it('repassa a chave do src em todas as chamadas ao motor (coleta e config)', async () => {
+    document.head.innerHTML = `<script async src="${MOTOR}/s.js?c=abc123def456"></script>`;
+    const fetch = motorFetch();
+    await loadScript({ fetch });
+    const w = window as Window & { tk?: (...a: unknown[]) => void };
+    w.tk?.('track', 'lead');
+    await flush();
+    expect(fetch.mock.calls.length).toBeGreaterThanOrEqual(1);
+    for (const call of fetch.mock.calls) expect(call[0]).toBe(`${MOTOR}/c?c=abc123def456`);
+    expect(bodies(fetch)[0]!.want_cfg).toBe(true);
+  });
+
+  it('sem c no src: igual a hoje', async () => {
+    const fetch = motorFetch();
+    await loadScript({ fetch });
+    expect(fetch.mock.calls[0]![0]).toBe(`${MOTOR}/c`);
+  });
+});

@@ -1,6 +1,6 @@
 import { createDb } from './db';
 import type { Db } from './db';
-import { normalizeHostname, resolveClient } from './clients';
+import { resolveRequestClient } from './clients';
 import { handleCollect } from './collect';
 import { dispatchNow } from './dispatch';
 import type { Env } from './env';
@@ -13,11 +13,11 @@ function text(body: string, status: number): Response {
   return new Response(body, { status, headers: { 'content-type': 'text/plain; charset=utf-8' } });
 }
 
-async function preflight(req: Request, env: Env, deps: RouteDeps, host: string): Promise<Response> {
+async function preflight(req: Request, env: Env, deps: RouteDeps, url: URL): Promise<Response> {
   const origin = req.headers.get('origin');
   if (!origin) return text('forbidden', 403);
   const db = deps.db ?? createDb(env);
-  const client = await resolveClient(host, db, (deps.now ?? Date.now)());
+  const client = await resolveRequestClient(url, env.MOTOR_HOST, db, (deps.now ?? Date.now)());
   if (!client || !client.allowed_origins.includes(origin)) return text('forbidden', 403);
   return new Response(null, {
     status: 204,
@@ -34,10 +34,9 @@ async function preflight(req: Request, env: Env, deps: RouteDeps, host: string):
 
 export async function route(req: Request, env: Env, ctx: ExecutionContext, deps: RouteDeps = {}): Promise<Response> {
   const url = new URL(req.url);
-  const host = normalizeHostname(url.hostname);
   if (url.pathname === '/health' && req.method === 'GET') return text('ok', 200);
   if (url.pathname === '/c') {
-    if (req.method === 'OPTIONS') return preflight(req, env, deps, host);
+    if (req.method === 'OPTIONS') return preflight(req, env, deps, url);
     if (req.method === 'POST') {
       return handleCollect(req, env, ctx, {
         db: deps.db ?? createDb(env),

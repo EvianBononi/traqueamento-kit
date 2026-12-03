@@ -521,6 +521,10 @@ export const PANEL_CSS = `${[400, 500, 600, 700].map(font).join('\n')}
 .app .site .code-line { margin-top: 10px; }
 .app .site details.remover { margin-top: 10px; }
 .app details.troca-form { margin-top: 10px; }
+.app details.troca-form form + form { margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--line, #E3E8F0); }
+.app .pronto { margin: 14px 0 6px; padding: 12px 14px; border-radius: 10px; background: var(--signal-soft); border: 1px solid #CDE7E2; overflow-wrap: anywhere; }
+.app .pronto ol.steps { margin-top: 0; }
+.app .pronto .code-line { margin-top: 8px; }
 .app details.troca-form > summary { color: var(--signal-deep); font-weight: 500; font-size: 14px; cursor: pointer; }
 .app details.troca-form form { margin-top: 10px; max-width: 520px; }
 .app details.troca-form ul.modos { margin: 4px 0 0; padding-left: 18px; color: var(--muted); }

@@ -37,7 +37,7 @@ painel (painel.seudominio.com.br): clientes, plataformas, eventos, acompanhament
 
 A IA guia um passo de cada vez. Você só cria as contas e faz os logins; ela roda os comandos (`pnpm instalar`). No fim, ela leva você pelo painel: cadastrar o cliente, cadastrar as plataformas, instalar a linha do script no site e testar.
 
-Depois de instalado: `pnpm conferir` diz se o motor, o painel e o banco de dados estão respondendo, `pnpm atualizar` publica uma versão nova e `pnpm dominio t.outrosite.com.br` liga o endereço de traqueamento de mais um site. A IA roda os três para você.
+Depois de instalado: `pnpm conferir` diz se o motor, o painel e o banco de dados estão respondendo, `pnpm atualizar` publica uma versão nova e `pnpm dominio t.outrosite.com.br` liga ao motor o endereço de um site no modo Completo (opcional: o padrão é o endereço automático, que não precisa de DNS nem de comando). A IA roda os três para você.
 
 Suas chaves ficam só no arquivo `.env.local`, no seu computador, e no cofre do banco. **Nunca cole chaves no chat.** Depois de instalar, guarde uma cópia dos arquivos `.env.local` e `.instalacao.json` em um lugar seguro. O `.env.local` é o que não pode se perder: sem a `PII_KEY` que está nele, os dados pessoais guardados não podem mais ser lidos. O `.instalacao.json` não tem segredo, mas é ele que diz ao instalador que a instalação já existe.
 

@@ -168,4 +168,16 @@ describe('trocar endereço de traqueamento', () => {
     const r = await startSwap(db, { clientId: A, from: 't.segundo.com', hostname: 't2.segundo.com', mode: 'completo' });
     expect(r).toEqual({ ok: false, message: 'Não foi possível salvar agora. Tente de novo em instantes.' });
   });
+
+  it('endereço automático: adicionar e trocar nos dois sentidos (automático ↔ Completo)', async () => {
+    const { db, tables: t } = memDb(tables());
+    expect(await addSite(db, { clientId: A, hostname: 'abc123def456@auto', mode: 'sem_dns', allowedOrigins: ['https://auto.com'] })).toEqual({ ok: true });
+    expect(await addSite(db, { clientId: A, hostname: 'zzz999yyy888@auto', mode: 'sem_dns', allowedOrigins: ['https://auto2.com'] })).toEqual({ ok: true });
+    // automático -> Completo
+    expect(await startSwap(db, { clientId: A, from: 'abc123def456@auto', hostname: 't.auto.com', mode: 'completo' })).toEqual({ ok: true });
+    expect(t.client_hostnames?.find((r) => r.hostname === 't.auto.com')).toMatchObject({ mode: 'completo', allowed_origins: ['https://auto.com'], replaces: 'abc123def456@auto' });
+    // Completo -> automático
+    expect(await startSwap(db, { clientId: A, from: 't.segundo.com.br', hostname: 'kkk111kkk222@auto', mode: 'sem_dns' })).toEqual({ ok: true });
+    expect(t.client_hostnames?.find((r) => r.hostname === 'kkk111kkk222@auto')).toMatchObject({ mode: 'sem_dns', allowed_origins: ['https://segundo.com.br'], replaces: 't.segundo.com.br' });
+  });
 });

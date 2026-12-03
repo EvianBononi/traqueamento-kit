@@ -4,7 +4,7 @@
 
 ## O que você vai precisar ter em mãos
 
-- A **linha do script** do cliente: painel > cliente > **Instalação** > **Copiar linha**. Ela tem este formato: `<script async src="https://t.seusite.com.br/s.js"></script>`. Não é segredo.
+- A **linha do script** do cliente: painel > cliente > **Instalação** > **Copiar linha**. No endereço automático (o padrão), ela tem este formato: `<script async src="https://t.<domínio da instalação>/s.js?c=<chave do cliente>"></script>`. No modo Completo, `<script async src="https://t.seusite.com.br/s.js"></script>`. Não é segredo.
 - **Acesso para editar o site**: o WordPress (usuário administrador), os arquivos HTML ou o código do Worker que serve o site.
 - Saber se o site **já tem** Pixel da Meta, GA4, Google Ads ou Google Tag Manager instalados. Se tiver, leia antes o [`07-migrar-do-gtm-ou-stape.md`](07-migrar-do-gtm-ou-stape.md).
 
@@ -22,9 +22,11 @@ Como me ajudar:
 
 Roteiro:
 
-1. Peça para eu abrir o painel, entrar no cliente, abrir "Instalação" e clicar em "Copiar linha" em "1. Cole o script no site". Peça para eu colar a linha aqui. Ela tem de ser assim: <script async src="https://t.<site>/s.js"></script>
+1. Peça para eu abrir o painel, entrar no cliente, abrir "Instalação" e clicar em "Copiar linha" em "1. Cole o script no site". Peça para eu colar a linha aqui. Ela tem de ser de um destes dois jeitos:
+   - Endereço automático (o padrão): <script async src="https://t.<domínio da instalação>/s.js?c=<chave>"></script>. Nada a configurar no DNS.
+   - Modo Completo: <script async src="https://t.<site>/s.js"></script>.
 
-2. Antes de mexer no site, confira você mesmo que o endereço responde: `curl -sI https://t.<site>/s.js` tem de dar 200. Se não der, pare: o endereço de traqueamento ainda não está funcionando. Rode `pnpm conferir`: ele confere os endereços da instalação e os que já foram ligados ao motor. Se o endereço deste site não aparece na lista (`pnpm dominio` mostra os que estão ligados), falta ligar: faça comigo o passo 3 do prompts/02-cadastrar-um-cliente.md (o comando `pnpm dominio`) antes de continuar.
+2. Antes de mexer no site, confira você mesmo que o endereço da linha responde: `curl -sI` no endereço do s.js da linha (com o ?c=... no automático) tem de dar 200. Se não der, pare. No automático, rode `pnpm conferir`: ele confere o motor da instalação. No modo Completo, se o endereço t.<site> não aparece na lista do `pnpm dominio` (ela mostra os que estão ligados), falta ligar: faça comigo o passo 3 do prompts/02-cadastrar-um-cliente.md (o comando `pnpm dominio`) antes de continuar.
 
 3. Baixe a página inicial do site (curl) e me diga o que já existe nela: Pixel da Meta (fbq), GA4 ou Google Ads (gtag, G-..., AW-...), Google Tag Manager (GTM-...). Se existir algum com o mesmo ID que cadastrei no painel, avise que vai contar em dobro a partir do momento em que a linha entrar, e pergunte se quero fazer a troca completa agora (prompts/07-migrar-do-gtm-ou-stape.md) ou só instalar. Não remova nada sozinho.
 
@@ -42,7 +44,7 @@ Roteiro:
 
 5. Se o site tiver cache (plugin de cache, CDN), peça para eu limpar o cache.
 
-6. Confira você mesmo, em pelo menos três páginas (a inicial, uma página de captura e uma página de obrigado, se existirem): baixe cada uma com curl e conte quantas vezes "/s.js" do endereço t.<site> aparece. Tem de ser exatamente UMA vez por página. Zero = não instalou ou é cache. Duas ou mais = foi colado em dois lugares: me ajude a achar e tirar o repetido. Se o site injeta scripts por JavaScript, o curl pode não mostrar: nesse caso peça para eu abrir a página, clicar com o botão direito > "Exibir código-fonte" e procurar por "s.js".
+6. Confira você mesmo, em pelo menos três páginas (a inicial, uma página de captura e uma página de obrigado, se existirem): baixe cada uma com curl e conte quantas vezes "/s.js" do endereço da linha aparece. Tem de ser exatamente UMA vez por página. Zero = não instalou ou é cache. Duas ou mais = foi colado em dois lugares: me ajude a achar e tirar o repetido. Se o site injeta scripts por JavaScript, o curl pode não mostrar: nesse caso peça para eu abrir a página, clicar com o botão direito > "Exibir código-fonte" e procurar por "s.js".
 
 7. Peça para eu abrir o site em uma aba anônima, sem bloqueador de anúncio, e navegar por duas páginas.
 

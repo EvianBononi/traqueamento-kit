@@ -21,9 +21,9 @@ import { dirname, join } from 'node:path';
 import { createInterface } from 'node:readline/promises';
 import { fileURLToPath } from 'node:url';
 import {
-  PASSOS, PASSOS_ATUALIZAR, argumentosDominios, classificarEndereco, derivarEnderecos, enderecosConferir,
+  PASSOS, PASSOS_ATUALIZAR, argumentosMotor, classificarEndereco, derivarEnderecos, enderecosConferir,
   extrairRefSupabase, juntarDominios, lerChavesSupabase, lerDominios, lerEnv, lerEstado, lerRespostaBanco,
-  lerRespostaDns, mesclarEnv, normalizarDominio, normalizarEndereco, proximoPasso, salvarEstado, sugerirEndereco,
+  lerRespostaDns, mesclarEnv, normalizarDominio, normalizarEndereco, proximoPasso, salvarEstado,
   zonasPossiveis,
 } from './instalar-lib.mjs';
 
@@ -439,12 +439,12 @@ async function dominiosDoMotor(token) {
   return { todos, ligados };
 }
 
-/** Monta o s.js e publica o motor em TODOS os endereços. */
+/** Monta o s.js e publica o motor em TODOS os endereços, com o MOTOR_HOST (endereço da instalação). */
 async function publicarMotor(dominios) {
   await exigir(rodar('pnpm', ['--filter', '@tk/sdk', 'build']), 'A montagem do script do site (s.js) falhou.');
   ok('Script do site montado');
   await exigir(
-    wrangler('edge', ['deploy', ...argumentosDominios(dominios)]),
+    wrangler('edge', argumentosMotor(dominios, derivarEnderecos(estado.dominio).motor)),
     'A publicação do motor falhou. Veja a mensagem acima. Se ela citar um dos endereços, o domínio dele pode ter saído da sua\n' +
       '  conta da Cloudflare: tire esse endereço da linha MOTOR_DOMINIOS do .env.local e rode de novo.',
   );
@@ -764,17 +764,14 @@ async function modoDominio() {
     const { zona, falhou: semResposta } = await zonaDoEndereco(endereco, token);
     if (semResposta) parar('Não consegui consultar a Cloudflare agora. Tente de novo em instantes.');
     if (!zona || zona.account?.id !== estado.accountId) {
-      const sugestao = sugerirEndereco(endereco, estado.dominio);
       parar(
         `O domínio de ${endereco} não está na sua conta da Cloudflare${zona ? ' (ele está em outra conta)' : ''}.\n` +
           '  O motor só consegue usar endereços de domínios que estão na MESMA conta da Cloudflare em que ele foi instalado.\n' +
           '  Duas saídas:\n' +
           '  1. Colocar o domínio do site na sua conta da Cloudflare (trocar os nameservers dele; só com autorização do dono\n' +
           '     do site e conferindo que os registros do site e do e-mail foram copiados). Depois rode este comando de novo.\n' +
-          `  2. Usar um endereço dentro de um domínio seu que já está na conta. Exemplo: pnpm dominio ${sugestao}\n` +
-          '     No painel, escreva esse endereço no campo do endereço de traqueamento. Como ele não fica no domínio do site,\n' +
-          '     o modo do site é "Sem DNS": o motor não grava cookies no site do cliente e só valem os cookies que o\n' +
-          '     navegador cria (mede pior, principalmente no Safari).',
+          '  2. Usar o endereço automático (o padrão do painel): funciona com o domínio do site em qualquer lugar, sem DNS\n' +
+          '     e sem este comando. No Safari a medição pode durar menos.',
         { rodape: false },
       );
     }
@@ -804,13 +801,11 @@ async function modoDominio() {
   caixa([
     `Pronto: ${endereco} está ligado ao motor.`,
     '',
-    'No painel, use este endereço no site do cliente:',
-    '- cliente novo ou "+ Adicionar site": o padrão já é t.(site). Se você usou',
-    '  outro nome, escreva-o no campo do endereço de traqueamento.',
-    '- endereço no mesmo domínio do site: modo "Completo".',
-    '- endereço em outro domínio (ex.: um domínio seu): modo "Sem DNS". Em',
-    '  "+ Adicionar site" o painel escolhe sozinho; em "Novo cliente", marque',
-    '  "Sem DNS" em "Configuração avançada".',
+    'No painel, use este endereço no site do cliente (modo Completo):',
+    '- cliente novo: em "Configuração avançada", escolha "Completo" e',
+    '  escreva o endereço no campo do endereço de traqueamento.',
+    '- "+ Adicionar site": escreva o endereço no campo do endereço.',
+    '- site que já existe: "Trocar endereço", na parte do Completo.',
   ]);
 }
 

@@ -9,6 +9,8 @@ preview_urls = false
 
 # Rota do motor: o instalador (pnpm instalar) publica com --domain t.<dominio>.
 # O domínio não fica neste arquivo, para ele continuar igual para todo mundo.
+# MOTOR_HOST (endereço do próprio motor, t.<dominio>) também vem do instalador: --var MOTOR_HOST:t.<dominio>.
+# Nele, `/c?c=<chave>` atende os sites com endereço automático (sem DNS).
 
 [assets]
 binding = "ASSETS"

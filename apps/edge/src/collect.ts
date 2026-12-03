@@ -1,6 +1,6 @@
 import { captureParams, collectRequestSchema } from '@tk/core';
 import type { CanonicalEvent, CollectResponse, PublishedConfig, WireEvent } from '@tk/core';
-import { resolveClient } from './clients';
+import { resolveRequestClient } from './clients';
 import type { ReadonlyClientRuntime } from './clients';
 import type { Db, Row } from './db';
 import { SUBREQUEST_LIMIT, SubrequestBudget } from './dispatch';
@@ -206,7 +206,7 @@ async function persist(deps: CollectDeps, client: ReadonlyClientRuntime, events:
 
 export async function handleCollect(req: Request, env: Env, ctx: ExecutionContext, deps: CollectDeps): Promise<Response> {
   const nowMs = deps.now();
-  const client = await resolveClient(new URL(req.url).hostname, deps.db, nowMs);
+  const client = await resolveRequestClient(new URL(req.url), env.MOTOR_HOST, deps.db, nowMs);
   if (!client) return text('not found', 404);
   const origin = req.headers.get('origin');
   if (!origin || !client.allowed_origins.includes(origin)) return text('forbidden', 403);

@@ -1,3 +1,4 @@
+import { autoHostname, autoKeyOf, isAutoHostname, newAutoKey } from '@tk/core';
 import type { PublishedConfig } from '@tk/core';
 
 export type Mode = 'completo' | 'cname' | 'sem_dns';
@@ -85,9 +86,30 @@ export function validateNonEmpty(v: string): string | null {
   return v.trim() !== '' ? null : 'Este campo não pode ficar vazio.';
 }
 
-export function buildScriptTag(hostname: string): string {
-  return `<script async src="https://${hostname}/s.js"></script>`;
+/**
+ * Endereço do script de um site. Endereço automático (`<chave>@auto`): no endereço do próprio motor com a
+ * chave (`https://<motor>/s.js?c=<chave>`); senão no endereço do site (`https://<hostname>/s.js`).
+ */
+export function scriptSrc(hostname: string, motorHost = ''): string {
+  const key = autoKeyOf(hostname);
+  return key ? `https://${motorHost}/s.js?c=${key}` : `https://${hostname}/s.js`;
 }
+
+export function buildScriptTag(hostname: string, motorHost = ''): string {
+  return `<script async src="${scriptSrc(hostname, motorHost)}"></script>`;
+}
+
+/** Hostname de um site novo no endereço automático (chave aleatória) e o modo dele (sempre Sem DNS). */
+export function newAutoSite(): { hostname: string; mode: Mode } {
+  return { hostname: autoHostname(newAutoKey()), mode: 'sem_dns' };
+}
+
+/** Hostname de site: um domínio (validateHostname) ou um endereço automático (`<chave>@auto`). */
+export function validSiteHostname(v: string): boolean {
+  return validateHostname(v) === null || isAutoHostname(v);
+}
+
+export { isAutoHostname };
 
 /** Trechos de endereço dos links de WhatsApp (gatilho `link_click` do evento `whatsapp`). */
 export const WHATSAPP_URL_CONTAINS = ['wa.me/', 'api.whatsapp.com/', 'whatsapp.com/send', 'web.whatsapp.com/'];

@@ -29,9 +29,9 @@ Os limites são das empresas e podem mudar. Confira nos sites da Cloudflare e do
 
 O instalador publica o motor no endereço `t.` do **domínio da instalação**. Para medir um site em outro domínio:
 
-- O domínio precisa estar na **sua** conta da Cloudflare, com status "Ativo". O endereço `t.` dele é ligado ao motor com o comando `pnpm dominio t.outrosite.com.br`, uma vez só (a IA roda para você). O passo a passo está em [`prompts/02-cadastrar-um-cliente.md`](../prompts/02-cadastrar-um-cliente.md).
-- Se o domínio do cliente não puder ir para a sua Cloudflare, resta o modo **Sem DNS**: o endereço de traqueamento fica em um domínio seu (por exemplo `t-cliente.seudominio.com.br`, ligado com o mesmo comando) e só valem os cookies criados pelo navegador. Mede pior, principalmente no Safari.
-- O modo **CNAME** aparece no cadastro, mas depende de uma configuração extra na Cloudflare que o instalador não faz. Não conte com ele.
+- O padrão é o **endereço automático**: a linha do script aponta para o endereço do motor, com uma chave do cliente. Funciona com o domínio do cliente em qualquer lugar, sem mexer em DNS e sem rodar comando. O motor não grava cookies pelo servidor no site do cliente: no Safari a medição pode durar menos.
+- O modo **Completo** (opcional, melhor precisão) usa o endereço `t.` do próprio site. O domínio precisa estar na **sua** conta da Cloudflare, com status "Ativo", e o endereço é ligado ao motor com o comando `pnpm dominio t.outrosite.com.br`, uma vez só (a IA roda para você). O passo a passo está em [`prompts/02-cadastrar-um-cliente.md`](../prompts/02-cadastrar-um-cliente.md).
+- Dá para trocar um site de um modo para o outro a qualquer hora, em "Instalação" > "Trocar endereço", sem perder visitas.
 - As atualizações (`pnpm atualizar`) publicam o motor em todos os endereços já ligados, e o `pnpm conferir` confere cada um.
 - Não há comando para desligar um endereço. Isso é feito no painel da Cloudflare e no arquivo `.env.local` (a IA explica, com as instruções do `AGENTS.md`).
 
@@ -49,7 +49,7 @@ Na visita comum, o Google Ads recebe só o sinal de remarketing (lista de públi
 ## Bloqueadores de anúncio e Safari
 
 - **Bloqueador de anúncio**: costuma barrar o Pixel, o GA4 e o Google Ads no navegador. Na Meta você ainda recebe o evento, porque o motor envia pelo servidor. No GA4, no Google Ads e na OpenAI essa visita se perde. Alguns bloqueadores barram até o script: nesse caso nada é medido para aquela pessoa.
-- **Safari (iPhone e Mac)**: o Safari apaga em poucos dias os cookies criados pelo navegador. No modo **Completo** (o endereço `t.` fica no mesmo domínio do site, com o domínio na Cloudflare), o motor grava os cookies pelo servidor e eles duram mais. No modo **CNAME**, o painel avisa: no Safari os cookies duram só 7 dias. No modo **Sem DNS**, valem só os cookies criados pelo navegador.
+- **Safari (iPhone e Mac)**: o Safari apaga em poucos dias os cookies criados pelo navegador. No modo **Completo** (o endereço `t.` fica no mesmo domínio do site, com o domínio na Cloudflare), o motor grava os cookies pelo servidor e eles duram mais. No **endereço automático** (o padrão), valem só os cookies criados pelo navegador: no Safari a medição pode durar menos. Sites cadastrados antes nos modos antigos (CNAME ou Sem DNS) continuam funcionando como estavam.
 - Nenhum sistema de traqueamento mede 100% das pessoas. Espere números um pouco diferentes entre o painel, a Meta e o Google.
 
 ## Configurar com IA: o que ela não enxerga

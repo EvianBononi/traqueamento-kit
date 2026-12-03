@@ -85,9 +85,18 @@ function body(events: WireEvent[], wantCfg: boolean): CollectRequest {
   return b;
 }
 
-async function post(motor: string, events: WireEvent[], wantCfg: boolean): Promise<CollectResponse | null> {
+/**
+ * Endereço de coleta do motor: `<origem do src>/c`, com a chave do endereço automático (`?c=` do `src`)
+ * quando houver. O motor usa a chave para achar o site (coleta e config vêm por aqui).
+ */
+export function collectUrl(src: URL): string {
+  const key = src.searchParams.get('c');
+  return src.origin + '/c' + (key ? '?c=' + encodeURIComponent(key) : '');
+}
+
+async function post(endpoint: string, events: WireEvent[], wantCfg: boolean): Promise<CollectResponse | null> {
   try {
-    const res = await fetch(motor + '/c', {
+    const res = await fetch(endpoint, {
       method: 'POST',
       body: JSON.stringify(body(events, wantCfg)),
       credentials: 'include',
@@ -109,10 +118,10 @@ async function post(motor: string, events: WireEvent[], wantCfg: boolean): Promi
  * Envia ao motor em lotes de no máximo 8 eventos. Nunca lança.
  * Resolve com a resposta do primeiro lote (ou `null` se falhar).
  */
-export function send(motor: string, events: WireEvent[], wantCfg = false): Promise<CollectResponse | null> {
+export function send(endpoint: string, events: WireEvent[], wantCfg = false): Promise<CollectResponse | null> {
   const sends: Promise<CollectResponse | null>[] = [];
   for (let i = 0; i < events.length; i += MAX_EVENTS_PER_REQUEST) {
-    sends.push(post(motor, events.slice(i, i + MAX_EVENTS_PER_REQUEST), wantCfg && i === 0));
+    sends.push(post(endpoint, events.slice(i, i + MAX_EVENTS_PER_REQUEST), wantCfg && i === 0));
   }
   return sends[0] ?? Promise.resolve(null);
 }

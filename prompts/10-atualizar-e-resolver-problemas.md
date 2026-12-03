@@ -50,7 +50,7 @@ CASO A: ATUALIZAR PARA A VERSÃO NOVA
 - Se ele parar com "Antes de publicar, preciso da sua confirmação sobre este endereço" (ou "estes N endereços"), seguido da lista de endereços que já existem na internet ou que ele não conseguiu conferir, pare e me pergunte para que cada um serve. Só rode de novo com `--trocar` se eu disser que pode.
 - O certo é terminar com a caixa "Atualização publicada.". Depois rode `pnpm conferir`.
 - Peça para eu abrir o painel e confirmar que os clientes, as plataformas e os eventos continuam lá.
-- Se algum cliente usa um endereço de traqueamento em outro domínio (t.<site do cliente>), o `pnpm conferir` já confere cada um (linhas "Endereço de traqueamento"). Se algum não responder, rode `pnpm dominio <endereço>` de novo (veja o prompts/02-cadastrar-um-cliente.md). Depois de baixar uma versão nova, rode sempre `pnpm atualizar` antes de usar `pnpm dominio`.
+- Se algum cliente usa o modo Completo em outro domínio (t.<site do cliente>), o `pnpm conferir` já confere cada um (linhas "Endereço de traqueamento"). Se algum não responder, rode `pnpm dominio <endereço>` de novo (veja o prompts/02-cadastrar-um-cliente.md). Depois de baixar uma versão nova, rode sempre `pnpm atualizar` antes de usar `pnpm dominio`.
 - Os dados não são apagados na atualização. A linha do script no site não muda.
 
 CASO B: PROJETO DO SUPABASE PAUSADO

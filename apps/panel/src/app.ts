@@ -14,19 +14,21 @@ import {
   normalizeSite,
   parseOrigins,
   siteMode,
+  isAutoHostname,
+  newAutoSite,
+  scriptSrc,
+  validSiteHostname,
   slugify,
   MAX_SITES,
   SWAP_GONE,
   validateHostname,
   validateLeadSelector,
   validateLeadPage,
-  validateMode,
   validateName,
   validateOrigins,
   validatePixelId,
   PLATFORM_KINDS,
   PLATFORMS,
-  type Mode,
   type Platform,
   type PlatformFields,
   type PlatformKind,
@@ -106,7 +108,7 @@ const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const tooLong = (n: number) => `Use no máximo ${n} caracteres.`;
 
 const OK_MESSAGES: Record<string, (version: string) => string> = {
-  criado: () => 'Cliente criado e publicado. Agora cole a linha abaixo no site do cliente.',
+  criado: () => 'Cliente criado e publicado.',
   meta: (v) => `Pixel da Meta salvo e ${v} publicada. Chega ao site em até 1 minuto.`,
   ga4: (v) => `Google Analytics 4 salvo e ${v} publicada. Chega ao site em até 1 minuto.`,
   ads: (v) => `Google Ads salvo e ${v} publicada. Chega ao site em até 1 minuto.`,
@@ -266,9 +268,11 @@ export function createApp(makeDeps: (env: Env) => Deps, opts: { now?: () => numb
     const client = await makeDeps(c.env).data.getClient(id);
     // Com Pixel da Meta, só com código de teste: sem ele, o Lead de teste iria para a Meta sem a marca de teste.
     // Sem Pixel da Meta, abre (nada vai para a Meta).
-    if (!client || !client.hostname || validateHostname(client.hostname) !== null || !canTest(client)) return gone();
-    c.header('Content-Security-Policy', testCsp(client.hostname));
-    return c.html(testPage({ name: client.name, hostname: client.hostname, noMeta: !hasMeta(client) }));
+    if (!client || !client.hostname || !validSiteHostname(client.hostname) || !canTest(client)) return gone();
+    // Endereço automático: o script e a coleta ficam no endereço do motor (com a chave do site).
+    const src = scriptSrc(client.hostname, c.env.MOTOR_HOST);
+    c.header('Content-Security-Policy', testCsp(new URL(src).hostname));
+    return c.html(testPage({ name: client.name, scriptSrc: src, noMeta: !hasMeta(client) }));
   });
 
   // CSRF: todo POST precisa vir da origem configurada do painel.
@@ -490,7 +494,8 @@ export function createApp(makeDeps: (env: Env) => Deps, opts: { now?: () => numb
     // Configuração avançada: em branco = derivado do site.
     if (v.hostname) check('hostname', validateHostname(v.hostname));
     if (v.origins) check('origins', v.origins.length > MAX_ORIGINS ? tooLong(MAX_ORIGINS) : validateOrigins(v.origins));
-    if (v.mode) check('mode', validateMode(v.mode));
+    // Na tela só Automático (padrão) e Completo; CNAME e Sem DNS com endereço digitado exigem passo fora do painel.
+    if (v.mode && v.mode !== 'auto' && v.mode !== 'completo') errors.mode = 'Escolha Automático ou Completo.';
     if (v.leadFormSelector) check('leadFormSelector', validateLeadSelector(v.leadFormSelector));
     check('leadPageContains', validateLeadPage(v.leadPageContains));
     for (const k of ['name', 'site', 'pixelId', 'hostname', 'mode', 'leadFormSelector', 'leadPageContains', 'testEventCode'] as const) {
@@ -498,8 +503,11 @@ export function createApp(makeDeps: (env: Env) => Deps, opts: { now?: () => numb
     }
 
     const derived = site ? deriveFromSite(site, tOrigin) : null;
-    const hostname = v.hostname || derived?.hostname || '';
-    if (derived && !errors.hostname && (await data.hostnameTaken(hostname))) {
+    // Padrão: endereço automático (nada fora do painel). Completo: o domínio digitado ou t.<site>.
+    const completo = v.mode === 'completo' || v.hostname !== '';
+    const auto = completo ? null : newAutoSite();
+    const hostname = auto ? auto.hostname : v.hostname || derived?.hostname || '';
+    if (derived && !auto && !errors.hostname && (await data.hostnameTaken(hostname))) {
       errors[v.hostname ? 'hostname' : 'site'] = `O domínio ${hostname} já está em uso por outro cliente.`;
     }
     if (!errors.name && (await data.slugTaken(slugify(v.name)))) errors.name = 'Já existe um cliente com esse nome.';
@@ -517,7 +525,7 @@ export function createApp(makeDeps: (env: Env) => Deps, opts: { now?: () => numb
     const res = await admin.registerClient({
       name: v.name,
       hostname,
-      mode: (v.mode || derived.mode) as Mode,
+      mode: auto ? auto.mode : siteMode(site, hostname),
       allowedOrigins: [...new Set(origins)],
       pixelId: v.pixelId || undefined,
       token: token || undefined,
@@ -540,7 +548,7 @@ export function createApp(makeDeps: (env: Env) => Deps, opts: { now?: () => numb
 
   const notFound = (c: C) => c.html(messagePage('Cliente não encontrado', 'Ele pode ter sido excluído.', true), 404);
   type Client = NonNullable<Awaited<ReturnType<typeof loadClient>>>;
-  type Extra = { results?: Results; simulateEmail?: string; ui?: PlatformsUi; eventsUi?: EventsUi; siteForm?: ClientView['siteForm']; swapForm?: ClientView['swapForm'] };
+  type Extra = { results?: Results; simulateEmail?: string; ui?: PlatformsUi; eventsUi?: EventsUi; siteForm?: ClientView['siteForm']; swapForm?: ClientView['swapForm']; justCreated?: boolean };
   const render = async (c: C, client: Client, section: Section, flash: Flash, errors: DetailErrors, status: 200 | 422, extra: Extra = {}) => {
     const [{ nav }, events] = await Promise.all([
       loadNav(c, { page: 'cliente', id: client.id, section }),
@@ -570,7 +578,8 @@ export function createApp(makeDeps: (env: Env) => Deps, opts: { now?: () => numb
         c.var.deps.data.recentEvents(id, 20),
       ]);
       if (!client) return notFound(c);
-      return renderView(c, client, section, { ...nav, at: { page: 'cliente', id: client.id, section } }, events, okFlash(c), {}, 200);
+      const justCreated = section === 'instalacao' && c.req.query('msg') === 'criado';
+      return renderView(c, client, section, { ...nav, at: { page: 'cliente', id: client.id, section } }, events, okFlash(c), {}, 200, justCreated ? { justCreated } : {});
     });
   }
   // Endereços da versão anterior do painel.
@@ -931,16 +940,18 @@ export function createApp(makeDeps: (env: Env) => Deps, opts: { now?: () => numb
     if (hostErr) errors.hostname = hostErr;
     if (!site || Object.keys(errors).length > 0) return back();
     const derived = deriveFromSite(site, testOrigin(c.env));
-    const hostname = typed.hostname || derived.hostname;
+    // Em branco: endereço automático. Digitado: esse endereço (Completo no mesmo domínio do site).
+    const hostname = typed.hostname || newAutoSite().hostname;
     if (clientSites(client).length >= MAX_SITES) {
       errors.form = `No máximo ${MAX_SITES} sites por cliente.`;
       return back();
     }
-    if (await c.var.deps.data.hostnameTaken(hostname)) {
-      errors[typed.hostname ? 'hostname' : 'site'] = `O domínio ${hostname} já está em uso.`;
+    if (typed.hostname && (await c.var.deps.data.hostnameTaken(hostname))) {
+      errors.hostname = `O domínio ${hostname} já está em uso.`;
       return back();
     }
-    const res = await c.var.deps.admin.addSite({ clientId: client.id, hostname, mode: siteMode(site, hostname), allowedOrigins: derived.allowedOrigins });
+    const mode = typed.hostname ? siteMode(site, hostname) : 'sem_dns';
+    const res = await c.var.deps.admin.addSite({ clientId: client.id, hostname, mode, allowedOrigins: derived.allowedOrigins });
     if (!res.ok) {
       errors.form = res.message;
       return back();
@@ -952,7 +963,7 @@ export function createApp(makeDeps: (env: Env) => Deps, opts: { now?: () => numb
     const client = await loadClient(c);
     if (!client) return notFound(c);
     const host = c.req.param('host');
-    const idx = validateHostname(host) === null ? clientSites(client).findIndex((x) => x.hostname === host) : -1;
+    const idx = validSiteHostname(host) ? clientSites(client).findIndex((x) => x.hostname === host) : -1;
     if (idx < 0) return c.html(messagePage('Site não encontrado', 'Ele pode ter sido removido.', true), 404);
     if (idx === 0) return render(c, client, 'instalacao', { kind: 'error', text: 'O site principal não pode ser removido.' }, {}, 422);
     const res = await c.var.deps.admin.removeSite(client.id, host);
@@ -968,7 +979,7 @@ export function createApp(makeDeps: (env: Env) => Deps, opts: { now?: () => numb
     const client = await loadClient(c);
     if (!client) return null;
     const host = c.req.param('host') ?? '';
-    const site = validateHostname(host) === null ? clientSites(client).find((x) => x.hostname === host) : undefined;
+    const site = validSiteHostname(host) ? clientSites(client).find((x) => x.hostname === host) : undefined;
     return site ? { client, site } : null;
   };
   const siteNotFound = (c: C) => c.html(messagePage('Site não encontrado', 'Ele pode ter sido removido.', true), 404);
@@ -979,7 +990,9 @@ export function createApp(makeDeps: (env: Env) => Deps, opts: { now?: () => numb
     if (!found) return siteNotFound(c);
     const { client, site } = found;
     const f = await form(c);
-    const typed = f('hostname').trim().toLowerCase();
+    // destino=auto: trocar para o endereço automático (sem endereço digitado). Senão: o endereço digitado.
+    const toAuto = f('destino') === 'auto';
+    const typed = toAuto ? '' : f('hostname').trim().toLowerCase();
     const back = (error: string) =>
       render(c, client, 'instalacao', null, {}, 422, { swapForm: { from: site.hostname, hostname: typed.length > MAX_SITE ? '' : typed, error } });
     // Site já em troca: o formulário nem aparece na lista, o aviso vai no topo.
@@ -990,6 +1003,14 @@ export function createApp(makeDeps: (env: Env) => Deps, opts: { now?: () => numb
         ? 'Este site já tem uma troca de endereço pendente.'
         : null;
     if (blocked) return render(c, client, 'instalacao', { kind: 'error', text: blocked }, {}, 422);
+    if (toAuto) {
+      if (isAutoHostname(site.hostname)) return back('Este site já usa o endereço automático.');
+      if (sites.length >= MAX_SITES) return back(`No máximo ${MAX_SITES} endereços por cliente. Remova um site antes.`);
+      const next = newAutoSite();
+      const res = await c.var.deps.admin.startSwap({ clientId: client.id, from: site.hostname, hostname: next.hostname, mode: next.mode });
+      if (!res.ok) return back(res.message);
+      return swapDone(c, client.id, 'troca-criada');
+    }
     const err = typed === '' ? 'Informe o endereço novo, por exemplo t.cliente.com.br.' : typed.length > MAX_SITE ? tooLong(MAX_SITE) : validateHostname(typed);
     if (err) return back(err);
     if (typed === site.hostname) return back('O endereço novo é igual ao atual.');

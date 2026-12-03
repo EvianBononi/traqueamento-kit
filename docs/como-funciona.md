@@ -41,10 +41,10 @@ Tudo roda nas **suas** contas. Ninguém além de você tem acesso aos dados.
 
 ## O caminho de uma visita
 
-1. A pessoa abre uma página do site. O script carrega do endereço `t.seusite.com.br`, que é um pedaço do **próprio domínio do site**.
+1. A pessoa abre uma página do site. O script carrega do endereço do motor: no **endereço automático** (o padrão), é o `t.` do domínio da instalação, com uma chave do cliente; no modo **Completo**, é o `t.seusite.com.br`, um pedaço do **próprio domínio do site**.
 2. O script avisa o motor: "abriram esta página". O motor grava a **Visita** no banco.
 3. O motor devolve a lista de eventos que você configurou no painel. O script passa a vigiar só o que está nessa lista.
-4. O motor grava no navegador os cookies de identificação (pequenos arquivos que lembram quem é o visitante). Como o motor está no domínio do site, esses cookies duram mais tempo, inclusive no Safari.
+4. O motor grava no navegador os cookies de identificação (pequenos arquivos que lembram quem é o visitante). No modo Completo, como o motor está no domínio do site, esses cookies duram mais tempo, inclusive no Safari. No endereço automático, valem só os cookies criados pelo navegador: no Safari a medição pode durar menos.
 5. Quando a pessoa envia um formulário com e-mail ou telefone, o script avisa o motor: vira um **Lead**. Quando clica em um link de WhatsApp, vira um **Contato pelo WhatsApp**.
 
 ## Para onde cada evento vai
@@ -82,7 +82,7 @@ O formulário do GoHighLevel fica dentro de um quadro (iframe) na página. O scr
 ## Um cliente pode ter vários sites e vários Pixels
 
 - **Vários sites**: em **Instalação**, o botão **+ Adicionar site** cria uma linha de script para outro domínio do mesmo cliente. Os eventos e as plataformas valem para todos os sites dele. Limite: 10 sites por cliente.
-- **Sites em outros domínios**: o instalador coloca o motor no endereço `t.` do domínio da instalação. Para um site em outro domínio, o endereço `t.` desse site é ligado ao motor com o comando `pnpm dominio t.outrosite.com.br`, uma vez só (a IA roda para você). O domínio precisa estar na sua conta da Cloudflare. O passo a passo está em [`prompts/02-cadastrar-um-cliente.md`](../prompts/02-cadastrar-um-cliente.md).
+- **Sites em outros domínios**: o instalador coloca o motor no endereço `t.` do domínio da instalação. O padrão para cada site é o **endereço automático**: a linha do script aponta para esse endereço do motor com uma chave do cliente (`/s.js?c=...`), e funciona com o domínio do site em qualquer lugar, sem DNS e sem comando. Quem quiser o modo **Completo** (melhor precisão no Safari) liga o endereço `t.` do próprio site ao motor com o comando `pnpm dominio t.outrosite.com.br`, uma vez só (a IA roda para você); aí o domínio precisa estar na sua conta da Cloudflare. O passo a passo está em [`prompts/02-cadastrar-um-cliente.md`](../prompts/02-cadastrar-um-cliente.md).
 - **Vários Pixels**: em **Plataformas**, você pode adicionar a mesma plataforma mais de uma vez (por exemplo, dois Pixels da Meta). Cada evento vai para todos os Pixels ativos.
 - **Vários clientes**: cada cliente tem as próprias plataformas, eventos e webhooks. Um não enxerga o outro.
 

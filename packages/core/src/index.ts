@@ -7,3 +7,4 @@ export * from './hash';
 export { captureParams, hasAttribution } from './params';
 export type { CapturedParams } from './params';
 export * from './cookies';
+export * from './auto';

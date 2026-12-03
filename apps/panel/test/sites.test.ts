@@ -145,7 +145,7 @@ describe('Instalação: sites deste cliente', () => {
     const daInstalacao: ClientSite = { ...PRINCIPAL, hostname: 't.motor.test' };
     const proprio = await (await setup([daInstalacao]).get(INST)).text();
     expect(proprio).toContain('Modo Completo: este endereço já foi ligado ao motor na instalação.');
-    expect(proprio).not.toContain('pnpm dominio');
+    expect(proprio).not.toContain('<code>pnpm dominio');
   });
 
   it('um site só: cabeçalho como antes e sem Remover', async () => {
@@ -156,13 +156,13 @@ describe('Instalação: sites deste cliente', () => {
 });
 
 describe('Instalação: adicionar site', () => {
-  it('site válido: endereço t.<site>, modo completo e as origens do cadastro; não republica', async () => {
+  it('site válido: padrão é o endereço automático (Sem DNS), com as origens do cadastro; não republica', async () => {
     const { post, get, calls } = setup();
     const res = await post(ADD, { site: 'https://www.Novo.com.br/', hostname: '' });
     expect(res.status).toBe(302);
     expect(res.headers.get('location')).toBe(`${INST}?msg=site&s=novo.com.br`);
     expect(calls.add).toEqual([
-      { clientId: CLIENT, hostname: 't.novo.com.br', mode: 'completo', allowedOrigins: ['https://novo.com.br', 'https://www.novo.com.br', TEST_ORIGIN] },
+      { clientId: CLIENT, hostname: expect.stringMatching(/^[a-z0-9]{12}@auto$/), mode: 'sem_dns', allowedOrigins: ['https://novo.com.br', 'https://www.novo.com.br', TEST_ORIGIN] },
     ]);
     expect(calls.publish).toEqual([]);
     const body = await (await get(res.headers.get('location') ?? '')).text();
@@ -191,7 +191,7 @@ describe('Instalação: adicionar site', () => {
     }
     const taken = await post(ADD, { site: 'ocupado.com', hostname: 't.ocupado.com' });
     expect(await taken.text()).toContain('O domínio t.ocupado.com já está em uso.');
-    const own = await post(ADD, { site: 'segundo.com.br', hostname: '' });
+    const own = await post(ADD, { site: 'segundo.com.br', hostname: 't.segundo.com.br' });
     expect(await own.text()).toContain('O domínio t.segundo.com.br já está em uso.');
     const evil = await (await post(ADD, { site: EVIL, hostname: EVIL })).text();
     expect(evil).not.toContain('<script>alert(1)');
@@ -267,7 +267,7 @@ describe('Instalação: trocar endereço de traqueamento', () => {
   const NOVO: ClientSite = { hostname: 't.cli.com.br', mode: 'completo', allowedOrigins: SEM_DNS.allowedOrigins, replaces: SEM_DNS.hostname };
   const trocar = (h: string, s = '') => `${INST}/sites/${h}/trocar${s}`;
 
-  it('cada site tem "Trocar endereço"; sugestão t.<site> quando está em Sem DNS, vazia em Completo; os dois modos explicados', async () => {
+  it('cada site tem "Trocar endereço"; sugestão t.<site> quando está em Sem DNS, vazia em Completo; Automático e Completo explicados', async () => {
     const body = await (await setup([PRINCIPAL, SEM_DNS]).get(INST)).text();
     expect(body).toContain(`action="${trocar('motor.exemplo.com.br')}"`);
     expect(body).toContain(`action="${trocar('t-cli.gestor.com.br')}"`);
@@ -275,8 +275,9 @@ describe('Instalação: trocar endereço de traqueamento', () => {
     expect(body).toContain('Endereço novo do traqueamento');
     expect(body).toContain('name="hostname" required value="t.cli.com.br"');
     expect(body).toContain('name="hostname" required value=""');
-    expect(body).toContain('Completo: o domínio do site precisa estar na conta da Cloudflare de quem instalou o sistema');
-    expect(body).toContain('Sem DNS: mede pior no Safari');
+    expect(body).toContain('Trocar para o endereço automático');
+    expect(body).toContain('Opcional, fora do painel:');
+    expect(body).toContain('pnpm dominio seguido do endereço novo');
     expect(body).not.toContain('CNAME:'); // modo CNAME não é oferecido
   });
 
@@ -285,7 +286,7 @@ describe('Instalação: trocar endereço de traqueamento', () => {
     expect(body).toContain('<b>Endereço novo: t.cli.com.br (Completo)</b>, aguardando a troca da linha no site.');
     expect(body).toContain('<code id="script-line-2-novo">&lt;script async src=&quot;https://t.cli.com.br/s.js&quot;&gt;&lt;/script&gt;</code>');
     expect(body).toContain('data-copy="script-line-2-novo"');
-    expect(body).toContain('Ligue o endereço novo ao motor com o comando <code>pnpm dominio t.cli.com.br</code>. O domínio do endereço novo precisa estar na conta da Cloudflare de quem instalou o sistema.');
+    expect(body).toContain('Opcional, fora do painel: ligue t.cli.com.br ao motor com o comando pnpm dominio t.cli.com.br');
     expect(body).not.toContain('Custom Domain');
     for (const t of ['Troque a linha no site', 'Abra o site e confira em', 'Remova o endereço antigo.']) expect(body).toContain(t);
     expect(body).toContain(`action="${trocar('t-cli.gestor.com.br', '/concluir')}"`);
@@ -394,5 +395,60 @@ describe('Instalação: trocar endereço de traqueamento', () => {
   it('Acompanhamento: o endereço novo de uma troca não conta como outro site', async () => {
     const one = await (await setup([PRINCIPAL, { ...NOVO, allowedOrigins: PRINCIPAL.allowedOrigins, replaces: PRINCIPAL.hostname }]).get(`/clientes/${CLIENT}/acompanhamento`)).text();
     expect(one).toContain('<td class="pag">/contato</td>');
+  });
+});
+
+describe('Instalação: endereço automático', () => {
+  const AUTO: ClientSite = { hostname: 'abc123def456@auto', mode: 'sem_dns', allowedOrigins: ['https://auto.com.br', 'https://www.auto.com.br', TEST_ORIGIN] };
+  const AUTO2: ClientSite = { hostname: 'zzz999yyy888@auto', mode: 'sem_dns', allowedOrigins: ['https://loja.com', 'https://www.loja.com', TEST_ORIGIN] };
+  const trocar = (h: string, s = '') => `${INST}/sites/${h}/trocar${s}`;
+
+  it('linha no endereço do motor com a chave; nada de DNS; cabeçalho sem a chave', async () => {
+    const body = await (await setup([AUTO, AUTO2]).get(INST)).text();
+    expect(body).toContain('&lt;script async src=&quot;https://t.motor.test/s.js?c=abc123def456&quot;&gt;&lt;/script&gt;');
+    expect(body).toContain('&lt;script async src=&quot;https://t.motor.test/s.js?c=zzz999yyy888&quot;&gt;&lt;/script&gt;');
+    expect(body).toContain('Nada a configurar no DNS: cole a linha e pronto.');
+    expect(body).toContain('Medição sem cookies do servidor: no Safari pode durar menos. Para o modo Completo, use Trocar endereço quando o domínio do cliente estiver na Cloudflare de quem instalou o sistema.');
+    expect(body).toContain('script em endereço automático');
+    expect(body).not.toContain('@auto</span>');
+    // Automático -> Completo: sugere t.<site>; não oferece "trocar para o automático" a quem já é.
+    expect(body).toContain('name="hostname" required value="t.auto.com.br"');
+    expect(body).not.toContain('Trocar para o endereço automático');
+    expect(body).toContain(`action="${trocar('abc123def456@auto')}"`);
+  });
+
+  it('recém-criado: os 3 passos e a linha no topo, tudo dentro do painel', async () => {
+    const body = await (await setup([AUTO]).get(`${INST}?msg=criado`)).text();
+    for (const t of ['Copie a linha abaixo.', 'Cole no cabeçalho do site do cliente (antes de &lt;/head&gt;), em todas as páginas.', 'Abra o site e volte aqui: a Visita aparece em']) expect(body).toContain(t);
+    expect(body).toContain('id="script-line-pronto"');
+    expect(body).not.toMatch(/Cloudflare →|wrangler/);
+    const sem = await (await setup([AUTO]).get(INST)).text();
+    expect(sem).not.toContain('script-line-pronto');
+  });
+
+  it('trocar: automático -> Completo e Completo -> automático', async () => {
+    const a = setup([AUTO, PRINCIPAL]);
+    expect((await a.post(trocar('abc123def456@auto'), { hostname: 't.auto.com.br' })).status).toBe(302);
+    expect(a.calls.swap).toEqual([{ clientId: CLIENT, from: 'abc123def456@auto', hostname: 't.auto.com.br', mode: 'completo' }]);
+    expect((await a.post(trocar('motor.exemplo.com.br'), { destino: 'auto' })).status).toBe(302);
+    expect(a.calls.swap[1]).toEqual({ clientId: CLIENT, from: 'motor.exemplo.com.br', hostname: expect.stringMatching(/^[a-z0-9]{12}@auto$/), mode: 'sem_dns' });
+    // Já automático: não troca para outro automático.
+    const r = await a.post(trocar('abc123def456@auto'), { destino: 'auto' });
+    expect(r.status).toBe(422);
+    expect(await r.text()).toContain('Este site já usa o endereço automático.');
+  });
+
+  it('troca pendente para o automático: linha nova com a chave, sem passo fora do painel', async () => {
+    const NOVO: ClientSite = { hostname: 'kkk111kkk222@auto', mode: 'sem_dns', allowedOrigins: PRINCIPAL.allowedOrigins, replaces: PRINCIPAL.hostname };
+    const body = await (await setup([PRINCIPAL, NOVO]).get(INST)).text();
+    expect(body).toContain('<b>Endereço novo: automático</b>');
+    expect(body).toContain('https://t.motor.test/s.js?c=kkk111kkk222');
+    expect(body).not.toContain('Opcional, fora do painel: na Cloudflare');
+  });
+
+  it('remover um site automático (não principal)', async () => {
+    const { post, calls } = setup([PRINCIPAL, AUTO]);
+    expect((await post(removeUrl('abc123def456@auto'), {})).status).toBe(302);
+    expect(calls.remove).toEqual([[CLIENT, 'abc123def456@auto']]);
   });
 });

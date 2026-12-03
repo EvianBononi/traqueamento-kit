@@ -3,7 +3,7 @@ import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
-  PASSOS, PASSOS_ATUALIZAR, argumentosDominios, classificarEndereco, derivarEnderecos, enderecosConferir,
+  PASSOS, PASSOS_ATUALIZAR, argumentosDominios, argumentosMotor, classificarEndereco, derivarEnderecos, enderecosConferir,
   escolherChavesSupabase, extrairRefSupabase, juntarDominios, lerChavesSupabase, lerDominios, lerEnv, lerEstado,
   lerRespostaBanco, lerRespostaDns, mesclarEnv, normalizarDominio, normalizarEndereco, proximoPasso, salvarEstado,
   sugerirEndereco, zonasPossiveis,
@@ -74,6 +74,11 @@ describe('endereços de traqueamento (pnpm dominio)', () => {
   it('argumentosDominios: o deploy do motor leva TODOS os endereços', () => {
     expect(argumentosDominios(['t.a.com.br', 't.b.com'])).toEqual(['--domain', 't.a.com.br', '--domain', 't.b.com']);
     expect(argumentosDominios([])).toEqual([]);
+  });
+  it('argumentosMotor: o deploy do motor leva todos os endereços e o MOTOR_HOST da instalação', () => {
+    expect(argumentosMotor(['t.meusite.com.br', 't.b.com'], 't.meusite.com.br')).toEqual([
+      'deploy', '--domain', 't.meusite.com.br', '--domain', 't.b.com', '--var', 'MOTOR_HOST:t.meusite.com.br',
+    ]);
   });
   it('zonasPossiveis: do mais específico ao mais geral', () => {
     expect(zonasPossiveis('t.loja.site.com.br')).toEqual(['t.loja.site.com.br', 'loja.site.com.br', 'site.com.br', 'com.br']);
@@ -304,6 +309,10 @@ describe('instalador e projeto combinam', () => {
       expect(toml).not.toMatch(/^\s*routes?\s*=/m);
       expect(toml).toMatch(/^workers_dev = false$/m);
     }
+    // O motor recebe o MOTOR_HOST só na publicação (pnpm instalar, atualizar e dominio passam por publicarMotor).
+    expect(ler('apps/edge/wrangler.toml')).not.toMatch(/^MOTOR_HOST\s*=/m);
+    expect(instalador).toContain("wrangler('edge', argumentosMotor(dominios, derivarEnderecos(estado.dominio).motor))");
+    expect(instalador.match(/await publicarMotor\(/g)).toHaveLength(2);
     const painel = ler('apps/panel/wrangler.toml');
     for (const v of ['PANEL_ORIGIN', 'TEST_HOST', 'MOTOR_HOST']) {
       expect(painel).toMatch(new RegExp(`^${v} = ".*seudominio\\.com\\.br"$`, 'm'));

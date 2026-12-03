@@ -108,7 +108,7 @@ const detail: ClientDetail = {
 const GA4_SECRET = 'ga4-segredo-NAO-PODE-VAZAR-9z8y';
 
 function setup(
-  opts: { registerFails?: boolean; noTestCode?: boolean; noEvents?: boolean; evilName?: boolean; noWebhook?: boolean; publishFails?: boolean; evilAds?: boolean; twoPixels?: boolean; openai?: boolean; removeFails?: boolean; partialMeta?: boolean; evilEvent?: boolean; configInvalid?: boolean; prodAds?: boolean } = {},
+  opts: { registerFails?: boolean; noTestCode?: boolean; noEvents?: boolean; evilName?: boolean; noWebhook?: boolean; publishFails?: boolean; evilAds?: boolean; twoPixels?: boolean; openai?: boolean; removeFails?: boolean; partialMeta?: boolean; evilEvent?: boolean; configInvalid?: boolean; prodAds?: boolean; auto?: boolean } = {},
 ) {
   const calls = {
     register: [] as SeedInput[],
@@ -158,6 +158,7 @@ function setup(
               ...(opts.evilEvent ? { eventList: [...EVENT_LIST, EVIL_EVENT] } : {}),
               ...(opts.configInvalid ? { eventList: [], configInvalid: true } : {}),
               ...(opts.prodAds ? { eventList: readConfigEvents(prodConfig(), PLATFORMS) } : {}),
+              ...(opts.auto ? { hostname: 'abc123def456@auto', mode: 'sem_dns' as const, sites: undefined } : {}),
               platforms: [
                 ...PLATFORMS.map((p) =>
                   opts.evilAds && p.kind === 'google_ads'
@@ -449,7 +450,7 @@ describe('novo cliente', () => {
     }
   });
 
-  it('caminho feliz: chama registerClient e redireciona para o cliente', async () => {
+  it('caminho feliz: padrão é o endereço automático (Sem DNS, chave aleatória), redireciona para a Instalação', async () => {
     const { post, calls } = setup();
     const res = await post('/clientes/novo', newClientForm);
     expect(res.status).toBe(302);
@@ -457,8 +458,8 @@ describe('novo cliente', () => {
     expect(calls.register).toEqual([
       {
         name: 'Clínica Nova',
-        hostname: 't.nova.com.br',
-        mode: 'completo',
+        hostname: expect.stringMatching(/^[a-z0-9]{12}@auto$/),
+        mode: 'sem_dns',
         allowedOrigins: ['https://nova.com.br', 'https://www.nova.com.br', TEST_ORIGIN],
         pixelId: '1234567890123',
         token: TOKEN,
@@ -476,14 +477,14 @@ describe('novo cliente', () => {
       ...newClientForm,
       hostname: 'Track.Nova.com.br',
       origins: 'HTTPS://LP.Nova.com.br',
-      mode: 'cname',
+      mode: 'completo',
       leadFormSelector: '#form',
       leadPageContains: '/obrigado',
     });
     expect(res.status).toBe(302);
     expect(calls.register[0]).toMatchObject({
       hostname: 'track.nova.com.br',
-      mode: 'cname',
+      mode: 'completo',
       allowedOrigins: ['https://lp.nova.com.br', TEST_ORIGIN],
       leadFormSelector: '#form',
       leadPageContains: '/obrigado',
@@ -509,9 +510,40 @@ describe('novo cliente', () => {
     expect(calls.register).toEqual([]);
   });
 
-  it('domínio já usado: avisa e não grava', async () => {
+  it('Completo sem domínio digitado: t.<site>', async () => {
     const { post, calls } = setup();
-    const res = await post('/clientes/novo', { ...newClientForm, site: 'ocupado.com.br' });
+    expect((await post('/clientes/novo', { ...newClientForm, mode: 'completo' })).status).toBe(302);
+    expect(calls.register[0]).toMatchObject({ hostname: 't.nova.com.br', mode: 'completo' });
+  });
+
+  it('CNAME e Sem DNS manual não estão mais na tela: recusados', async () => {
+    for (const mode of ['cname', 'sem_dns']) {
+      const { post, calls } = setup();
+      const res = await post('/clientes/novo', { ...newClientForm, mode });
+      expect(res.status).toBe(422);
+      expect(await res.text()).toContain('Escolha Automático ou Completo.');
+      expect(calls.register).toEqual([]);
+    }
+  });
+
+  it('tela: modo Automático marcado por padrão, só Automático e Completo, ajuda em cada campo avançado', async () => {
+    const { req } = setup();
+    const body = await (await req('/clientes/novo', authed)).text();
+    expect(body).toMatch(/value="auto"\s+checked/);
+    expect(body).toContain('value="completo"');
+    expect(body).not.toContain('value="cname"');
+    expect(body).not.toContain('value="sem_dns"');
+    for (const s of [
+      'Em branco: endereço automático, funciona com o domínio do cliente em qualquer lugar. Só preencha para usar o modo Completo.',
+      'Em branco: https://site e https://www.site.',
+      'Em branco: qualquer formulário com e-mail ou telefone vira Lead.',
+      'Em branco: todas as páginas. Ex.: /contato.',
+    ]) expect(body).toContain(s);
+  });
+
+  it('domínio já usado (modo Completo): avisa e não grava', async () => {
+    const { post, calls } = setup();
+    const res = await post('/clientes/novo', { ...newClientForm, site: 'ocupado.com.br', mode: 'completo' });
     expect(res.status).toBe(422);
     const body = await res.text();
     expect(body).toContain('já está em uso');
@@ -1339,6 +1371,16 @@ describe('página de teste pública (host separado)', () => {
     expect(body).not.toContain('TEST42');
     expect(body).not.toContain(TOKEN);
     expect((await req(testUrl('/teste.js'))).status).toBe(200);
+  });
+
+  it('endereço automático: o script e a coleta no endereço do motor com a chave', async () => {
+    const { req } = setup({ auto: true });
+    const res = await req(testUrl(`/teste/${CLIENT}`));
+    expect(res.status).toBe(200);
+    expect(await res.text()).toContain('<script async data-tk-test src="https://t.motor.test/s.js?c=abc123def456"></script>');
+    const csp = res.headers.get('content-security-policy') ?? '';
+    expect(csp).toContain("script-src 'self' https://t.motor.test ");
+    expect(csp).toContain('connect-src https://t.motor.test ');
   });
 
   it('host do painel não serve /teste/*', async () => {

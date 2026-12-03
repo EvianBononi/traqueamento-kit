@@ -49,7 +49,7 @@ Roteiro:
 
 1. O básico, que você confere sozinho:
    - Rode `pnpm conferir` e me diga o resultado em palavras simples. Ele confere se os endereços do motor e do painel respondem (os da instalação e os ligados com `pnpm dominio`) e faz uma leitura no banco. Ele não confere o site do cliente nem envia evento.
-   - Pergunte o endereço do site. Confira `curl -s https://t.<site>/health` (tem de responder "ok") e `curl -sI https://t.<site>/s.js` (tem de dar 200).
+   - Pergunte o endereço do site. Confira `curl -s https://t.<site>/health` (tem de responder "ok") e `curl -sI https://t.<site>/s.js` (tem de dar 200). No endereço automático (o padrão), use no lugar de t.<site> o endereço do motor (t.<domínio da instalação>), que está na linha do script.
    - Baixe a página inicial e mais duas páginas importantes e conte a linha do script: uma vez por página. Veja também se há Pixel, GA4, Google Ads ou GTM antigos no código e me avise (risco de contar em dobro).
 
 2. Peça para eu abrir o painel no cliente e ler o Sinal no topo e os totais de "Acompanhamento" no período "Hoje". Se aparecer o aviso "Este cliente ainda não recebeu nenhum evento", o script não está no site ou não está carregando: vá para o prompts/03-instalar-o-script-no-site.md.

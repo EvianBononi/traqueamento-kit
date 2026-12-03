@@ -208,7 +208,7 @@ describe('Novo cliente: Meta opcional', () => {
     expect(res.status).toBe(302);
     expect(res.headers.get('location')).toBe(`/clientes/${CLIENT}/instalacao?msg=criado`);
     expect(calls.register).toHaveLength(1);
-    expect(calls.register[0]).toMatchObject({ name: 'Clínica Nova', hostname: 't.nova.com.br', pixelId: undefined, token: undefined, testEventCode: undefined });
+    expect(calls.register[0]).toMatchObject({ name: 'Clínica Nova', hostname: expect.stringMatching(/^[a-z0-9]{12}@auto$/), pixelId: undefined, token: undefined, testEventCode: undefined });
   });
 
   it('com Meta: como antes (Pixel, token e código de teste)', async () => {
@@ -341,7 +341,7 @@ describe('Novo cliente: "Cadastrar manualmente" ou "Configurar com IA"', () => {
     const res = await postForm('/clientes/novo', { ...IA_FORM, name: `Clínica Nova ${EVIL}`, pixelId: '1234567890123', token: TOKEN, testEventCode: 'TEST1' });
     expect(res.status).toBe(303);
     expect(calls.register).toHaveLength(1);
-    expect(calls.register[0]).toMatchObject({ name: `Clínica Nova ${EVIL}`, hostname: 't.nova.com.br', pixelId: undefined, token: undefined, testEventCode: undefined });
+    expect(calls.register[0]).toMatchObject({ name: `Clínica Nova ${EVIL}`, hostname: expect.stringMatching(/^[a-z0-9]{12}@auto$/), pixelId: undefined, token: undefined, testEventCode: undefined });
     expect(analyses).toHaveLength(1);
     expect(res.headers.get('location')).toBe(`/clientes/${CLIENT}/eventos/ia/${analyses[0]!.id}`);
     expect(analyses[0]).toMatchObject({ clientId: CLIENT, pageUrl: 'https://nova.com.br/' });

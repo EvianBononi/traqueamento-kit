@@ -1,4 +1,4 @@
-import { publishedConfigSchema, rootDomain } from '@tk/core';
+import { AUTO_KEY_RE, autoHostname, publishedConfigSchema, rootDomain } from '@tk/core';
 import type { PublishedConfig } from '@tk/core';
 import type { Db, Row } from './db';
 
@@ -114,6 +114,26 @@ export async function resolveClient(hostname: string, db: Db, nowMs: number): Pr
   }
   configCache.set(key, { expiresAt: nowMs + CACHE_TTL_MS, value });
   return value;
+}
+
+/**
+ * Cliente da requisição ao motor. No endereço do próprio motor (`MOTOR_HOST`) com `?c=<chave>`: o site do
+ * endereço automático (`<chave>@auto`), sempre em modo Sem DNS. Sem `c` (ou em outro host): pelo hostname,
+ * como sempre (no kit, o primeiro cliente usa o próprio endereço do motor como hostname). Chave fora do
+ * formato nem chega ao banco.
+ */
+export async function resolveRequestClient(
+  url: URL,
+  motorHost: string | undefined,
+  db: Db,
+  nowMs: number,
+): Promise<ReadonlyClientRuntime | null> {
+  const host = normalizeHostname(url.hostname);
+  const key = url.searchParams.get('c');
+  if (key === null || !motorHost || host !== normalizeHostname(motorHost)) return resolveClient(host, db, nowMs);
+  if (!AUTO_KEY_RE.test(key)) return null;
+  const client = await resolveClient(autoHostname(key), db, nowMs);
+  return client && client.mode === 'sem_dns' ? client : null;
 }
 
 export async function getDestinationSecret(destinationId: string, db: Db, nowMs: number = Date.now()): Promise<string> {

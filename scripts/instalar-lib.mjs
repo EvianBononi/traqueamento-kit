@@ -68,6 +68,14 @@ export function argumentosDominios(lista) {
 }
 
 /**
+ * Opções do `wrangler deploy` do motor: todos os endereços e o MOTOR_HOST (o endereço da instalação, t.<domínio>).
+ * Nele, a linha do endereço automático (`/s.js?c=<chave>`) funciona sem DNS. O valor não fica no wrangler.toml.
+ */
+export function argumentosMotor(lista, motorHost) {
+  return ['deploy', ...argumentosDominios(lista), '--var', `MOTOR_HOST:${motorHost}`];
+}
+
+/**
  * Nomes de domínio (zonas) onde o endereço pode estar, do mais específico ao mais geral:
  * "t.loja.site.com.br" -> ['t.loja.site.com.br', 'loja.site.com.br', 'site.com.br', 'com.br'].
  */

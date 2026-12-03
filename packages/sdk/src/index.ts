@@ -1,5 +1,6 @@
 /**
- * s.js — script universal do traqueamento. Instalação: `<script async src="https://t.<cliente>/s.js"></script>`.
+ * s.js — script universal do traqueamento. Instalação: `<script async src="https://t.<cliente>/s.js"></script>`
+ * ou, no endereço automático, `<script async src="https://<motor>/s.js?c=<chave>"></script>` (a chave vai em toda chamada).
  * Envia os eventos ao motor (mesma origem do `src`) e dispara o Pixel da Meta com o mesmo `event_id`
  * (a Meta desduplica navegador + Conversions API). Com GA4/Google Ads na config, carrega o `gtag.js`
  * (lead com conversões otimizadas). Decora os links de checkout com `sck` (id do visitante) e UTMs.
@@ -25,7 +26,7 @@ import { initPixel, trackPixel } from './meta-browser';
 import { initOpenAI, measureOpenAI } from './openai-browser';
 import { attachDataLayer, attachElementClicks, attachFormTriggers, here } from './triggers';
 import { attachLinkTriggers } from './links';
-import { send, setGaMeasurementId, storedVid, uuid } from './transport';
+import { collectUrl, send, setGaMeasurementId, storedVid, uuid } from './transport';
 
 /** Espera máxima pela configuração do motor antes de usar a guardada no navegador. */
 const CFG_WAIT_MS = 1500;
@@ -37,6 +38,7 @@ const USER_KEYS = ['em', 'ph', 'fn', 'ln', 'ct', 'st', 'zp', 'country'] as const
 type TkFn = ((...args: unknown[]) => void) & { q?: ArrayLike<unknown>[]; v?: number };
 type W = Window & { tk?: TkFn };
 
+/** Endereço de coleta do motor (`/c`, com `?c=<chave>` no endereço automático). */
 let motor = '';
 let cfg: PublishedConfig | null = null;
 let ready = false;
@@ -338,7 +340,7 @@ function boot(w: W): void {
   const script = ownScript();
   if (!script?.src) return;
   const src = new URL(script.src);
-  motor = src.origin;
+  motor = collectUrl(src);
   testMode = script.hasAttribute('data-tk-test') || src.searchParams.get('tk_test') === '1';
   if (testMode) log('modo de teste: sem Pixel do navegador');
   const queued = w.tk?.q;

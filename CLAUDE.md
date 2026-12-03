@@ -100,7 +100,7 @@ pnpm instalar            # instala tudo (banco, motor e painel); pode rodar de n
 pnpm atualizar           # instala as dependências, envia as mudanças do banco e publica de novo o motor e o painel
 pnpm conferir            # abre os endereços (motor, script, painel, página de teste e os ligados com pnpm dominio) e faz uma leitura no banco
 pnpm dominio             # mostra os endereços de traqueamento ligados ao motor
-pnpm dominio t.clienteum.com.br   # liga ao motor o endereço de traqueamento de mais um site, sem desligar os anteriores
+pnpm dominio t.clienteum.com.br   # só no modo Completo: liga ao motor o endereço t.<site>, sem desligar os anteriores
 pnpm senha               # troca a senha do painel; é a PESSOA que roda, no terminal dela (a senha é digitada sem aparecer)
 pnpm instalar --simular  # mostra os passos sem chamar nenhum serviço e sem gravar nada (vale também para atualizar, conferir e dominio)
 pnpm test                # todos os testes (pacotes, apps e instalador)
@@ -121,13 +121,17 @@ curl -sI https://t.<site>/s.js                               # tem de dar 200
 curl -s https://<site>/ | grep -o "t.<site>/s.js" | wc -l    # a linha do script: 1 por página
 ```
 
+No endereço automático, troque `t.<site>` pelo endereço do motor (`t.<domínio da instalação>`); a linha leva `/s.js?c=<chave>`.
+
 Para ver o que o script faz em uma página, a pessoa abre o endereço com `?tk_debug=1` no fim e lê, no Console do navegador (F12), as linhas que começam com `[tk]`.
 
-**Sites em outros domínios.** Cada site usa um endereço de traqueamento próprio (`t.<site>`), que precisa estar ligado ao Worker `tk-motor`. O da instalação (`t.<domínio da instalação>`) já nasce ligado. Para os outros:
+**Sites em outros domínios.** O padrão é o **endereço automático**: a linha do script aponta para o endereço do motor (`t.<domínio da instalação>/s.js?c=<chave>`), e o motor acha o site pela chave. Funciona com o domínio do cliente em qualquer lugar, sem DNS e sem comando; no Safari a medição pode durar menos (só valem os cookies criados pelo navegador). O instalador publica o motor com `--var MOTOR_HOST:t.<domínio da instalação>` (o valor não fica no `wrangler.toml`).
+
+O modo **Completo** (opcional, melhor precisão) usa um endereço próprio do site (`t.<site>`), que precisa estar ligado ao Worker `tk-motor`. O da instalação já nasce ligado. Para os outros:
 
 - Rode `pnpm dominio <endereço>`, um endereço por vez (ex.: `pnpm dominio t.clienteum.com.br`). O comando confere se o domínio está na mesma conta da Cloudflare e ativo, publica o motor em todos os endereços (os antigos e o novo) e espera o novo responder. No fim aparece "Pronto: <endereço> está ligado ao motor."
 - `pnpm instalar` e `pnpm atualizar` publicam sempre em todos os endereços da lista (a linha `MOTOR_DOMINIOS` do `.env.local`, mais os que a Cloudflare diz que já estão ligados). `pnpm conferir` confere todos.
-- Se o domínio do site não está na conta da Cloudflare da pessoa, o comando para e mostra as duas saídas: levar o domínio para a conta, ou usar um endereço dentro de um domínio dela (ex.: `pnpm dominio t-clienteum.<domínio dela>`), com o site no modo "Sem DNS", que mede pior no Safari.
+- Se o domínio do site não está na conta da Cloudflare da pessoa, o comando para e mostra as duas saídas: levar o domínio para a conta, ou ficar no endereço automático (sem DNS e sem comando).
 - Se o endereço novo (ou algum da lista) já existe na internet e aponta para outro lugar, ou se não deu para conferir, o comando para, lista os endereços e pede a confirmação `--trocar` (regra 5).
 - Para tirar um endereço não há comando: a pessoa remove o Custom Domain no painel da Cloudflare (Workers & Pages > `tk-motor` > Settings > Domains & Routes) e apaga o endereço da linha `MOTOR_DOMINIOS` do `.env.local` (ela edita; você não lê o arquivo). Se ficar em um dos dois lugares, a próxima publicação liga de novo.
 - Depois de baixar uma versão nova do projeto, rode `pnpm atualizar` antes de usar `pnpm dominio`.

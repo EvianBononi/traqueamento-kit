@@ -5,6 +5,7 @@ import {
   buildScriptTag,
   CONFIG_INVALID,
   hasAdvancedPages,
+  isAutoHostname,
   describeWhen,
   eventDisplayName,
   eventToForm,
@@ -22,7 +23,6 @@ import {
   type ClientPlatform,
   type EventDefinition,
   type EventFormValues,
-  type Mode,
   type Platform,
   type PlatformKind,
   type WhenPart,
@@ -44,21 +44,29 @@ export const TAILWIND_SRI = 'sha384-igm5BeiBt36UU4gqwWS7imYmelpTsZlQ45FZf+XBn9Mu
 export const PRODUCT_NAME = 'Traqueamento';
 export const PRODUCT = { name: PRODUCT_NAME, tagline: 'Painel' };
 
-export const MODE_INFO: Record<Mode, { label: string; help: string; warn?: string }> = {
+/** Modos que o cadastro oferece: o automático (padrão, nada fora do painel) e o Completo. */
+export type NewClientMode = 'auto' | 'completo';
+export const NEW_CLIENT_MODES: Record<NewClientMode, { label: string; help: string }> = {
+  auto: {
+    label: 'Automático',
+    help: 'Padrão. Sem mexer em DNS: funciona com o domínio do cliente em qualquer lugar. No Safari a medição pode durar menos.',
+  },
   completo: {
     label: 'Completo',
-    help: 'O domínio do cliente está na Cloudflare: o traqueamento usa o mesmo domínio do site. Melhor precisão.',
-  },
-  cname: {
-    label: 'CNAME',
-    help: 'Só dá para criar um registro CNAME no DNS do cliente.',
-    warn: 'Atenção: no Safari os cookies duram só 7 dias neste modo.',
-  },
-  sem_dns: {
-    label: 'Sem DNS',
-    help: 'Sem acesso ao DNS do cliente. Funciona, mas só com os cookies criados pelo navegador.',
+    help: 'Melhor precisão. Exige o domínio do cliente na conta da Cloudflare de quem instalou o sistema e o comando pnpm dominio para ligar o endereço.',
   },
 };
+
+/** Nome do modo de um site (os registros antigos em CNAME e Sem DNS aparecem com o nome que têm). */
+export function modeLabel(x: Pick<ClientSite, 'hostname' | 'mode'>): string {
+  if (isAutoHostname(x.hostname)) return 'Automático';
+  return x.mode === 'completo' ? 'Completo' : x.mode === 'sem_dns' ? 'Sem DNS' : x.mode === 'cname' ? 'CNAME' : '';
+}
+
+/** Onde o script está, para mostrar: "endereço automático" ou o hostname. */
+export function hostLabel(hostname: string): string {
+  return isAutoHostname(hostname) ? 'endereço automático' : hostname;
+}
 
 // ---------- Ícones (Lucide, MIT) ----------
 
@@ -303,7 +311,7 @@ export function clientsPage(nav: NavCtx, clients: ClientRow[], flash: Flash, now
         : `Último evento ${ago(c.last.time, now)}`;
     return html`<li><a class="client-row" href="/clientes/${c.id}">
   <span class="hdot ${h}" aria-hidden="true"></span>
-  <span><b>${c.name}</b><br><span class="host">${c.hostname ?? 'sem domínio de traqueamento'}</span></span>
+  <span><b>${c.name}</b><br><span class="host">${c.hostname ? hostLabel(c.hostname) : 'sem domínio de traqueamento'}</span></span>
   <span class="state ${h === 'failed' ? 'bad' : ''}">${state}</span>
 </a></li>`;
   });
@@ -374,17 +382,17 @@ function newClientChoice(v: NewClientValues, aiReady: boolean, error?: string): 
 
 /** O token nunca é devolvido no formulário: se houver erro, o usuário digita de novo. */
 export function newClientPage(nav: NavCtx, v: NewClientValues, errors: Record<string, string>, flash: Flash, aiReady = false): H {
-  const modeValue = v.mode || 'completo';
-  const modes = (Object.keys(MODE_INFO) as Mode[]).map((m) => {
-    const info = MODE_INFO[m];
+  const modeValue = v.mode || 'auto';
+  const modes = (Object.keys(NEW_CLIENT_MODES) as NewClientMode[]).map((m) => {
+    const info = NEW_CLIENT_MODES[m];
     return html`<label class="mode">
   <input type="radio" name="mode" value="${m}" ${modeValue === m ? 'checked' : ''}>
-  <span><b>${info.label}</b>${info.help}${info.warn ? html`<br><span class="warn">${info.warn}</span>` : ''}</span>
+  <span><b>${info.label}</b>${info.help}</span>
 </label>`;
   });
   const hasErrors = Object.keys(errors).length > 0;
   const openAdvanced =
-    Boolean(errors.mode) || modeValue !== 'completo' || ADVANCED_TEXT_FIELDS.some((k) => Boolean(errors[k]) || v[k] !== '');
+    Boolean(errors.mode) || modeValue !== 'auto' || ADVANCED_TEXT_FIELDS.some((k) => Boolean(errors[k]) || v[k] !== '');
   return shell(
     'Novo cliente',
     nav,
@@ -435,28 +443,29 @@ ${hasErrors ? banner({ kind: 'error', text: v.modo === 'ia' ? 'Corrija os campos
   <details ${openAdvanced ? 'open' : ''}>
     <summary>Configuração avançada <span class="muted" style="font-weight:400">(em branco usa o padrão)</span></summary>
     <div style="margin-top:16px">
-      <label class="field"><span class="lbl">Domínio do traqueamento</span>
-        <input class="input" name="hostname" value="${v.hostname}" placeholder="padrão: t.(site do cliente)" autocapitalize="off" spellcheck="false"${invalid(errors.hostname)}>
-        ${fieldError(errors.hostname)}
-      </label>
-      <label class="field"><span class="lbl">Endereços do site</span>
-        <input class="input" name="origins" value="${v.origins}" placeholder="padrão: https://(site) e https://www.(site)" autocapitalize="off" spellcheck="false"${invalid(errors.origins)}>
-        <span class="help">Endereços https:// separados por vírgula. O endereço da página de teste entra sempre.</span>
-        ${fieldError(errors.origins)}
-      </label>
       <fieldset>
         <legend>Modo</legend>
         <div class="modes">${modes}</div>
         ${fieldError(errors.mode)}
       </fieldset>
-      <label class="field" style="margin-top:18px"><span class="lbl">Lead: seletor do formulário</span>
-        <input class="input" name="leadFormSelector" value="${v.leadFormSelector}" placeholder="padrão: formulário com e-mail ou telefone"${invalid(errors.leadFormSelector)}>
-        <span class="help">Para um formulário específico: #id-do-formulario.</span>
+      <label class="field" style="margin-top:18px"><span class="lbl">Domínio do traqueamento</span>
+        <input class="input" name="hostname" value="${v.hostname}" placeholder="t.(site do cliente)" autocapitalize="off" spellcheck="false"${invalid(errors.hostname)}>
+        <span class="help">Em branco: endereço automático, funciona com o domínio do cliente em qualquer lugar. Só preencha para usar o modo Completo.</span>
+        ${fieldError(errors.hostname)}
+      </label>
+      <label class="field"><span class="lbl">Origens permitidas</span>
+        <input class="input" name="origins" value="${v.origins}" placeholder="https://(site), https://www.(site)" autocapitalize="off" spellcheck="false"${invalid(errors.origins)}>
+        <span class="help">Em branco: https://site e https://www.site. Preencha só se o site também abre por outro endereço (ex.: https://loja.cliente.com.br), separando por vírgula.</span>
+        ${fieldError(errors.origins)}
+      </label>
+      <label class="field"><span class="lbl">Lead: seletor do formulário</span>
+        <input class="input" name="leadFormSelector" value="${v.leadFormSelector}" placeholder="#form-contato"${invalid(errors.leadFormSelector)}>
+        <span class="help">Em branco: qualquer formulário com e-mail ou telefone vira Lead. Para contar um formulário só, escreva # e o id dele (ex.: #form-contato). Para achar o id: clique com o botão direito no formulário, Inspecionar, e procure id= na linha &lt;form.</span>
         ${fieldError(errors.leadFormSelector)}
       </label>
-      <label class="field"><span class="lbl">Lead: página contém</span>
-        <input class="input" name="leadPageContains" value="${v.leadPageContains}" placeholder="padrão: qualquer página"${invalid(errors.leadPageContains)}>
-        <span class="help">Ex.: /inscricao. Em branco, o Lead vale em qualquer página.</span>
+      <label class="field"><span class="lbl">Lead: só nas páginas que contêm</span>
+        <input class="input" name="leadPageContains" value="${v.leadPageContains}" placeholder="/contato"${invalid(errors.leadPageContains)}>
+        <span class="help">Em branco: todas as páginas. Ex.: /contato.</span>
         ${fieldError(errors.leadPageContains)}
       </label>
     </div>
@@ -497,6 +506,8 @@ export type ClientView = {
   /** Tela Acompanhamento: corpo pronto (montado em acompanhamento.ts). */ page?: H;
   /** Instalação: "+ Adicionar site" com o que foi digitado e os erros (formulário aberto). */
   siteForm?: { values: { site: string; hostname: string }; errors: Record<string, string> };
+  /** Instalação: cliente recém-criado (mostra os 3 passos no topo). */
+  justCreated?: boolean;
   /** Instalação: "Trocar endereço" de um site (`from`) com o que foi digitado e o erro (formulário aberto). */
   swapForm?: { from: string; hostname: string; error: string };
 };
@@ -593,7 +604,7 @@ function clientHead(v: ClientView): H {
     <h1>${c.name}</h1>
     <p class="where">${domains.length > 1
       ? html`<span>${domains.join(' · ')}</span>`
-      : html`${site ? html`<span>${site}</span>` : ''}${c.hostname ? html`<span>Script em ${c.hostname}</span>` : ''}`}</p>
+      : html`${site ? html`<span>${site}</span>` : ''}${c.hostname ? html`<span>Script em ${hostLabel(c.hostname)}</span>` : ''}`}</p>
   </div>
   ${canTest(c)
     ? testButton(v)
@@ -899,7 +910,11 @@ function result(r: CheckResult | undefined): H | string {
 
 // ---------- Instalação ----------
 
+/** Nota do modo de um site, na mesma linguagem do cadastro. */
 function dnsNote(c: Pick<ClientSite, 'hostname' | 'mode'>, motorHost: string): H {
+  if (isAutoHostname(c.hostname)) {
+    return html`<b>Nada a configurar no DNS: cole a linha e pronto.</b><br><span class="small">Medição sem cookies do servidor: no Safari pode durar menos. Para o modo Completo, use Trocar endereço quando o domínio do cliente estiver na Cloudflare de quem instalou o sistema.</span>`;
+  }
   const host = c.hostname || 't.cliente.com.br';
   const sub = host.split('.')[0] ?? 't';
   switch (c.mode) {
@@ -908,7 +923,7 @@ function dnsNote(c: Pick<ClientSite, 'hostname' | 'mode'>, motorHost: string): H
       if (host === motorHost) return html`Modo Completo: este endereço já foi ligado ao motor na instalação.`;
       return html`Modo Completo: ligue este endereço ao motor com o comando <code>pnpm dominio ${host}</code>. O domínio do site precisa estar na conta da Cloudflare de quem instalou o sistema.`;
     case 'cname':
-      return html`Modo CNAME: no DNS do cliente, crie o registro <code>CNAME ${sub}</code> apontando para <code>${motorHost}</code>. No Safari os cookies duram só 7 dias neste modo.`;
+      return html`Modo CNAME: no DNS do cliente, o registro <code>CNAME ${sub}</code> aponta para <code>${motorHost}</code>. No Safari os cookies duram só 7 dias neste modo.`;
     case 'sem_dns':
       return html`Modo Sem DNS: nada a configurar no DNS do cliente. Só os cookies criados pelo navegador são usados.`;
     default:
@@ -916,64 +931,71 @@ function dnsNote(c: Pick<ClientSite, 'hostname' | 'mode'>, motorHost: string): H
   }
 }
 
-const MODE_TEXT: Record<'completo' | 'sem_dns', string> = {
-  completo: 'Completo: o domínio do site precisa estar na conta da Cloudflare de quem instalou o sistema',
-  sem_dns: 'Sem DNS: mede pior no Safari',
-};
+/** Passo de fora do painel do modo Completo, em uma frase (opcional: o automático já funciona). */
+function completoStep(host?: string): string {
+  const cmd = host ? `pnpm dominio ${host}` : 'pnpm dominio seguido do endereço novo';
+  return `Opcional, fora do painel: ligue ${host ?? 'o endereço novo'} ao motor com o comando ${cmd} (o domínio do cliente precisa estar na conta da Cloudflare de quem instalou o sistema).`;
+}
 
-/** "Trocar endereço" de um site: endereço novo (sugestão t.<site> quando hoje é Sem DNS) e o modo que vai valer. */
+/** "Trocar endereço" de um site: para o automático (um clique) ou para o Completo (endereço t.<site>). */
 function swapForm(v: ClientView, x: ClientSite, domain: string): H {
   const f = v.swapForm?.from === x.hostname ? v.swapForm : null;
-  const root = siteRootDomain(domain.replace(/^www\./, ''));
-  const value = f ? f.hostname : x.mode === 'sem_dns' ? `t.${domain.replace(/^www\./, '')}` : '';
+  const clean = domain.replace(/^www\./, '');
+  const root = siteRootDomain(clean);
+  const value = f ? f.hostname : isAutoHostname(x.hostname) || x.mode === 'sem_dns' ? `t.${clean}` : '';
+  const action = `${sectionHref(v.client.id, 'instalacao')}/sites/${x.hostname}/trocar`;
   return html`<details class="troca-form"${f ? raw(' open') : ''}>
   <summary>Trocar endereço</summary>
   ${f?.error ? banner({ kind: 'error', text: f.error }) : ''}
-  <form method="post" action="${sectionHref(v.client.id, 'instalacao')}/sites/${x.hostname}/trocar">
+  ${isAutoHostname(x.hostname)
+    ? ''
+    : html`<form method="post" action="${action}">
+    <input type="hidden" name="destino" value="auto">
+    <p><b>Automático</b>: nada a configurar no DNS; cole a linha nova no site e pronto. No Safari a medição pode durar menos.</p>
+    <div class="actions"><button class="btn">Trocar para o endereço automático</button></div>
+  </form>`}
+  <form method="post" action="${action}">
+    <p><b>Completo</b>${isAutoHostname(x.hostname) ? '' : ' (outro endereço)'}: melhor precisão.</p>
     <label class="field"><span class="lbl">Endereço novo do traqueamento</span>
       <input class="input" name="hostname" required value="${value}" placeholder="t.${root}" maxlength="253" autocapitalize="off" spellcheck="false"${invalid(f?.error)}>
+      <span class="help">Use um endereço terminado em ${root} (ex.: t.${root}). ${completoStep()}</span>
     </label>
-    <p class="small">Modo que vai valer:</p>
-    <ul class="modos small">
-      <li>Endereço terminado em <b>${root}</b>: ${MODE_TEXT.completo}.</li>
-      <li>Endereço de outro domínio: ${MODE_TEXT.sem_dns}.</li>
-    </ul>
-    <p class="note small">O endereço atual continua funcionando até você remover. Nenhuma visita se perde na troca.</p>
     <div class="actions"><button class="btn">Criar endereço novo</button></div>
   </form>
+  <p class="note small">O endereço atual continua funcionando até você remover. Nenhuma visita se perde na troca.</p>
 </details>`;
 }
 
-/** Troca pendente: endereço novo, a linha nova com Copiar, os 4 passos, "Remover endereço antigo" e "Cancelar troca". */
+/** Troca pendente: endereço novo, a linha nova com Copiar, os passos, "Remover endereço antigo" e "Cancelar troca". */
 function swapBlock(v: ClientView, from: ClientSite, next: ClientSite, id: string): H {
   const base = `${sectionHref(v.client.id, 'instalacao')}/sites/${from.hostname}/trocar`;
-  const label = next.mode === 'completo' ? 'Completo' : next.mode === 'sem_dns' ? 'Sem DNS' : (next.mode ?? '');
+  const auto = isAutoHostname(next.hostname);
   return html`<div class="troca">
-  <p><b>Endereço novo: ${next.hostname} (${label})</b>, aguardando a troca da linha no site.</p>
+  <p><b>Endereço novo: ${auto ? 'automático' : `${next.hostname} (${modeLabel(next)})`}</b>, aguardando a troca da linha no site.</p>
   <div class="code-line">
-    <code id="${id}">${buildScriptTag(next.hostname)}</code>
+    <code id="${id}">${buildScriptTag(next.hostname, v.motorHost)}</code>
     <button type="button" class="btn" data-copy="${id}">${icon('copy', 'i-sm')}Copiar linha</button>
   </div>
   <ol class="steps">
-    <li><span>Ligue o endereço novo ao motor com o comando <code>pnpm dominio ${next.hostname}</code>. O domínio do endereço novo precisa estar na conta da Cloudflare de quem instalou o sistema.</span></li>
-    <li><span>Troque a linha no site: tire a linha com ${from.hostname} e cole a linha nova acima.</span></li>
+    ${auto ? '' : html`<li><span>${completoStep(next.hostname)}</span></li>`}
+    <li><span>Troque a linha no site: tire a linha antiga (${hostLabel(from.hostname)}) e cole a linha nova acima, no cabeçalho de todas as páginas.</span></li>
     <li><span>Abra o site e confira em <a href="${sectionHref(v.client.id, 'acompanhamento')}">Acompanhamento</a> se os eventos chegam.</span></li>
     <li><span>Remova o endereço antigo.</span></li>
   </ol>
-  <details class="remover"><summary>Remover endereço antigo</summary><p>Remover ${from.hostname}? A linha antiga para de funcionar nas páginas que ainda a usam. Faça isso só depois de conferir o passo 3.</p>
+  <details class="remover"><summary>Remover endereço antigo</summary><p>Remover ${hostLabel(from.hostname)}? A linha antiga para de funcionar nas páginas que ainda a usam. Faça isso só depois de conferir que os eventos chegam pela linha nova.</p>
     <form method="post" action="${base}/concluir"><button class="btn btn-danger">Sim, remover endereço antigo</button></form></details>
   <form method="post" action="${base}/cancelar" class="cancelar"><button class="btn btn-quiet">Cancelar troca</button></form>
 </div>`;
 }
 
-/** Um site: domínio, "script em", a linha com Copiar e a nota de DNS do modo dele; os outros têm Remover. */
+/** Um site: domínio, "script em", a linha com Copiar e a nota do modo dele; os outros têm Remover. */
 function siteBlock(v: ClientView, x: ClientSite, i: number, next: ClientSite | undefined): H {
   const id = i === 0 ? 'script-line' : `script-line-${i + 1}`;
   const domain = originSite(x.allowedOrigins) ?? x.hostname;
   return html`<li class="site">
-  <div class="site-cab"><b>${domain}</b><span class="muted">script em ${x.hostname}</span>${i === 0 ? html`<span class="muted small">principal</span>` : ''}</div>
+  <div class="site-cab"><b>${domain}</b><span class="muted">script em ${hostLabel(x.hostname)}</span>${i === 0 ? html`<span class="muted small">principal</span>` : ''}</div>
   <div class="code-line">
-    <code id="${id}">${buildScriptTag(x.hostname)}</code>
+    <code id="${id}">${buildScriptTag(x.hostname, v.motorHost)}</code>
     <button type="button" class="btn" data-copy="${id}">${icon('copy', 'i-sm')}Copiar linha</button>
   </div>
   <p class="note small">${dnsNote(x, v.motorHost)}</p>
@@ -1006,12 +1028,31 @@ function addSiteForm(v: ClientView): H {
       ${fieldError(e.site)}
     </label>
     <label class="field"><span class="lbl">Endereço do traqueamento <span class="opt">(opcional)</span></span>
-      <input class="input" name="hostname" value="${f?.values.hostname ?? ''}" placeholder="padrão: t.(site)" maxlength="253" autocapitalize="off" spellcheck="false"${invalid(e.hostname)}>
+      <input class="input" name="hostname" value="${f?.values.hostname ?? ''}" placeholder="t.(site)" maxlength="253" autocapitalize="off" spellcheck="false"${invalid(e.hostname)}>
+      <span class="help">Em branco: endereço automático, nada a configurar no DNS. Só preencha para usar o modo Completo.</span>
       ${fieldError(e.hostname)}
     </label>
     <div class="actions"><button class="btn">Adicionar site</button></div>
   </form>
 </details>`;
+}
+
+/** Logo depois de "Criar e publicar": os 3 passos, tudo dentro do painel. */
+function createdSteps(v: ClientView): H {
+  const first = clientSites(v.client)[0];
+  return html`<div class="pronto">
+  <ol class="steps">
+    <li><span>Copie a linha abaixo.</span></li>
+    <li><span>Cole no cabeçalho do site do cliente (antes de &lt;/head&gt;), em todas as páginas.</span></li>
+    <li><span>Abra o site e volte aqui: a Visita aparece em <a href="${sectionHref(v.client.id, 'acompanhamento')}">Acompanhamento</a>.</span></li>
+  </ol>
+  ${first
+    ? html`<div class="code-line">
+    <code id="script-line-pronto">${buildScriptTag(first.hostname, v.motorHost)}</code>
+    <button type="button" class="btn" data-copy="script-line-pronto">${icon('copy', 'i-sm')}Copiar linha</button>
+  </div>`
+    : ''}
+</div>`;
 }
 
 export function installPage(v: ClientView): H {
@@ -1023,6 +1064,7 @@ export function installPage(v: ClientView): H {
   <div class="section">
     <h2>1. Cole o script no site</h2>
     <p class="lead">Uma linha só, no cabeçalho de todas as páginas, antes de fechar o &lt;/head&gt;. Ela cuida das plataformas cadastradas: Meta, GA4, Google Ads e OpenAI Ads.</p>
+    ${v.justCreated ? createdSteps(v) : ''}
     <h3 class="sites-h">Sites deste cliente</h3>
     <ul class="sites">${siteList(v)}</ul>
     ${addSiteForm(v)}
@@ -1424,7 +1466,7 @@ export const SECTION_PAGES: Record<Section, (v: ClientView) => H> = {
  * Página pública (host de teste) com o script do cliente em modo de teste (`data-tk-test`: sem Pixel do
  * navegador) e um formulário. Não mostra nada além do nome. Sem Tailwind: CSS próprio, inline.
  */
-export function testPage(c: { name: string; hostname: string; noMeta?: boolean }): H {
+export function testPage(c: { name: string; scriptSrc: string; noMeta?: boolean }): H {
   return html`<!doctype html>
 <html lang="pt-BR">
 <head>
@@ -1447,7 +1489,7 @@ export function testPage(c: { name: string; hostname: string; noMeta?: boolean }
   .ok { border-color: #C4E6D0; background: #ECF7F0; color: #14532D; }
   .ok b.big { display: block; font-size: 1.15rem; }
 </style>
-<script async data-tk-test src="https://${c.hostname}/s.js"></script>
+<script async data-tk-test src="${c.scriptSrc}"></script>
 <script src="/teste.js" defer></script>
 </head>
 <body>

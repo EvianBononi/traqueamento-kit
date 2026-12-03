@@ -3,6 +3,8 @@ import { publishedConfigSchema } from '@tk/core';
 import {
   buildInitialConfig,
   buildScriptTag,
+  newAutoSite,
+  validSiteHostname,
   maskToken,
   parseOrigins,
   registerClient,
@@ -116,6 +118,20 @@ describe('validadores', () => {
 describe('buildScriptTag', () => {
   it('uma linha com o hostname do motor', () => {
     expect(buildScriptTag('t.cliente.com.br')).toBe('<script async src="https://t.cliente.com.br/s.js"></script>');
+  });
+  it('endereço automático: no endereço do motor com a chave', () => {
+    expect(buildScriptTag('abc123def456@auto', 't.motor.test')).toBe('<script async src="https://t.motor.test/s.js?c=abc123def456"></script>');
+    expect(buildScriptTag('t.cliente.com.br', 't.motor.test')).toBe('<script async src="https://t.cliente.com.br/s.js"></script>');
+  });
+  it('site novo automático: chave aleatória, modo Sem DNS', () => {
+    const a = newAutoSite();
+    const b = newAutoSite();
+    expect(a.hostname).toMatch(/^[a-z0-9]{12}@auto$/);
+    expect(a.mode).toBe('sem_dns');
+    expect(a.hostname).not.toBe(b.hostname);
+    expect(validSiteHostname(a.hostname)).toBe(true);
+    expect(validSiteHostname('t.cliente.com.br')).toBe(true);
+    expect(validSiteHostname('x@t.cliente.com.br')).toBe(false);
   });
 });
 
