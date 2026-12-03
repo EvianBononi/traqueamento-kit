@@ -86,7 +86,7 @@ CASO E: "TESTEI E NÃO APARECEU NADA"
 
 CASO F: ESQUECI A SENHA DO PAINEL
 - A senha que o instalador criou está no arquivo .env.local, na linha PAINEL_SENHA. Abra o arquivo para mim no editor (não leia nem mostre o conteúdo). Eu copio de lá.
-- Se essa linha está vazia, se o .env.local se perdeu ou se eu quero outra senha: o comando é `pnpm senha`. Quem roda sou EU, em um terminal meu (no editor: menu Terminal > Novo terminal), porque ele pede a senha nova no teclado, duas vezes, sem mostrar na tela. Você não roda esse comando por mim e eu não digo a senha no chat. No fim deve aparecer "Senha do painel trocada para <meu e-mail>." A senha escolhida não fica guardada em arquivo: se eu esquecer, rodo `pnpm senha` de novo.
+- Se essa linha está vazia ou se eu quero outra senha: o comando é `pnpm senha`. Ele usa as chaves do Supabase que ficam no .env.local. Se esse arquivo se perdeu, o comando avisa e para: primeiro me ajude a refazer o arquivo com `pnpm instalar`, que busca as chaves do Supabase de novo com o meu login. Se o instalador parar pedindo confirmação sobre a chave de criptografia (PII_KEY), não confirme antes de me explicar o que se perde. Quem roda o `pnpm senha` sou EU, em um terminal meu (no editor: menu Terminal > Novo terminal), porque ele pede a senha nova no teclado, duas vezes, sem mostrar na tela. Você não roda esse comando por mim e eu não digo a senha no chat. No fim deve aparecer "Senha do painel trocada para <meu e-mail>." A senha escolhida não fica guardada em arquivo: se eu esquecer, rodo `pnpm senha` de novo.
 
 CASO G: UMA CHAVE VAZOU (foi colada no chat, apareceu em um print ou foi para o GitHub)
 - Não repita o valor da chave em nenhuma resposta.
