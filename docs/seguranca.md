@@ -50,12 +50,18 @@ O que fazer:
 
 ## Quem acessa o painel
 
-- O painel pede **e-mail e senha**. Não existe tela de cadastro: só entra quem o instalador cadastrou.
-- A senha que o instalador cria fica no `.env.local`, na linha `PAINEL_SENHA`. Guarde em um gerenciador de senhas. Para trocar a senha, ou se ela se perder, rode `pnpm senha` em um terminal seu: ele pede a senha nova duas vezes, sem mostrar na tela, e não guarda essa senha em arquivo (a linha `PAINEL_SENHA` fica vazia). O comando usa as chaves do Supabase que estão no `.env.local`; sem esse arquivo ele avisa e para.
-- Se já existia um usuário com o mesmo e-mail no seu projeto do Supabase, o instalador **não troca a senha dele**: avisa e segue. A troca só acontece com o `pnpm senha` ou com a confirmação `pnpm instalar --trocar-senha` (nesse caso o instalador cria uma senha nova e guarda no `.env.local`).
+- O painel pede **e-mail e senha**. Não existe tela de cadastro: só entra quem o instalador cadastrou ou quem foi adicionado em **Equipe** (veja abaixo).
+- A senha que o instalador cria fica no `.env.local`, na linha `PAINEL_SENHA`. Guarde em um gerenciador de senhas. Para trocar a senha, entre no painel e vá em **Configurações gerais > Minha senha**: digite a senha atual e a nova duas vezes. Se você esqueceu a senha e não consegue entrar, rode `pnpm senha` em um terminal seu: ele pede a senha nova duas vezes, sem mostrar na tela, e não guarda essa senha em arquivo (a linha `PAINEL_SENHA` fica vazia). O comando usa as chaves do Supabase que estão no `.env.local`; sem esse arquivo ele avisa e para.
+- Se já existia um usuário com o mesmo e-mail no seu projeto do Supabase, o instalador **não troca a senha dele**: avisa e segue. A troca só acontece em Minha senha, com o `pnpm senha` ou com a confirmação `pnpm instalar --trocar-senha` (nesse caso o instalador cria uma senha nova e guarda no `.env.local`).
 - Os logins da Cloudflare e do Supabase feitos na instalação ficam salvos no computador. Não instale em computador emprestado.
 - Quem entra no painel vê **todos os clientes** e pode trocar chaves e excluir clientes. Não compartilhe o login com o cliente final. Se ele quiser ver os números, mostre a tela ou mande um print do **Acompanhamento**.
 - Sempre clique em **Sair** em computador que não é seu.
+
+### Equipe
+
+- Em **Configurações gerais > Equipe** você vê quem tem acesso ao painel, adiciona um membro (e-mail e uma senha inicial) e remove quem não deve mais entrar. O painel não deixa você remover a si mesmo nem o último membro.
+- **Todo membro vê e edita todos os clientes**, como você. Adicione só quem trabalha com você, nunca o cliente final.
+- Passe a senha inicial para a pessoa por um canal seguro (um gerenciador de senhas compartilhado, por exemplo), nunca em grupo ou e-mail aberto. Depois ela troca em **Minha senha**.
 
 ## O que o sistema já faz por você
 

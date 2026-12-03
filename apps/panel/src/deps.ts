@@ -1,6 +1,7 @@
 import type { CheckResult, ClientPlatform, EventDefinition, EventSwitches, Mode, Platform, PlatformFields, PlatformKind, RegisterResult, Result, SeedInput } from '@tk/admin';
 import type { EventStatus } from './status';
 import type { AiPort } from './ia';
+import type { TeamPort } from './equipe';
 
 export type Env = {
   SUPABASE_URL: string;
@@ -156,5 +157,8 @@ export interface AdminPort {
   finishSwap(clientId: string, from: string): Promise<Result>;
 }
 
-/** `ai`: "Configurar com IA" e a chave de IA (ia.ts). Ausente = telas da IA indisponíveis. */
-export type Deps = { auth: AuthPort; data: DataPort; admin: AdminPort; motorHost: string; ai?: AiPort };
+/**
+ * `ai`: "Configurar com IA" e a chave de IA (ia.ts). Ausente = telas da IA indisponíveis.
+ * `team`: Minha senha e Equipe (equipe.ts). Ausente = esses blocos não aparecem em Configurações gerais.
+ */
+export type Deps = { auth: AuthPort; data: DataPort; admin: AdminPort; motorHost: string; ai?: AiPort; team?: TeamPort };

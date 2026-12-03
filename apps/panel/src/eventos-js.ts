@@ -2,7 +2,8 @@
  * JS mínimo da tela Eventos, servido de /eventos.js (script-src 'self'; sem framework).
  * Sem JS a tela funciona igual: cada destino tem uma caixa de seleção "enviar".
  * Com JS: as caixas somem, o × tira a plataforma do evento, "+ Adicionar destino" traz de volta
- * e "Testar este evento" mostra a linha de ajuda. Os campos do gatilho já mudam só com CSS (:has).
+ * "Testar este evento" mostra a linha de ajuda e a ajuda do "Disparar quando" mostra só a opção escolhida.
+ * Os campos do gatilho já mudam só com CSS (:has).
  */
 export const EVENTOS_JS_PATH = '/eventos.js';
 
@@ -70,6 +71,19 @@ export const EVENTOS_JS = `document.addEventListener('DOMContentLoaded', functio
     e.stopPropagation(); // o app.js não marca o formulário como enviado
     bad[0].focus();
   });
+  // Ajuda do "Disparar quando": só a da opção escolhida (sem escolha, todas). Sem JS, todas aparecem.
+  var trig = ed.querySelector('#ev-trigger');
+  var help = ed.querySelector('[data-trigger-help]');
+  function syncHelp() {
+    if (!trig || !help) return;
+    var v = trig.value;
+    Array.prototype.forEach.call(help.querySelectorAll('li[data-for]'), function (li) { li.hidden = !!v && li.getAttribute('data-for') !== v; });
+    var tit = help.querySelector('.gatilho-tit');
+    if (tit) tit.hidden = !!v;
+    help.classList.toggle('uma', !!v);
+  }
+  if (trig) trig.addEventListener('change', syncHelp);
+  syncHelp();
   var test = ed.querySelector('[data-test-event]');
   var hint = ed.querySelector('[data-test-hint]');
   if (test && hint) test.addEventListener('click', function () { hint.hidden = false; });

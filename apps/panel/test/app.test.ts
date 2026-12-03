@@ -1221,6 +1221,45 @@ describe('Eventos: correções da revisão', () => {
     for (const body of [com, sem]) expect(body).not.toMatch(/não entra(m)? nas campanhas|entraria nas campanhas/);
   });
 
+  it('ajuda para leigos: como funciona, cada opção do gatilho, páginas, plataformas, teste e a regra do Lead', async () => {
+    const { req } = setup({ openai: true });
+    for (const path of [`${E}/novo`, `${E}/lead`]) {
+      const body = await (await req(path, authed)).text();
+      expect(body).toContain('<b>Como funciona:</b> um evento é uma coisa que a pessoa faz no site');
+      expect(body).toContain('mandar <b>Lead</b> para a Meta e <code>generate_lead</code> para o GA4');
+      expect(body).toContain('<b>Não conte o mesmo Lead duas vezes:</b> se já existe um evento Lead para formulários, não crie outro igual.');
+      expect(body).toContain('Um nome para você reconhecer na lista. Ex.: Agendamento, Orçamento enviado.');
+      // Uma ajuda por opção do "Disparar quando", todas no HTML (sem JS aparecem em lista).
+      const help = body.match(/<div class="help gatilho-ajuda" data-trigger-help>[^]*?<\/div>/)?.[0] ?? '';
+      for (const t of ['page', 'form', 'link', 'element', 'datalayer']) expect(help).toMatch(new RegExp(`<li data-for="${t}"><b>[^<]+:</b> [^]*Exemplo:[^]*Como preencher:`));
+      expect(help).not.toContain(' hidden');
+      expect(help).toContain('<b>Uma página é aberta:</b> Quando alguém abre uma página.');
+      expect(help).toContain('procure <code>id=</code> na linha <code>&lt;form</code>');
+      expect(help).toContain('Atenção: Formulário dentro de um quadro de outra ferramenta (iframe');
+      expect(help).toContain('<code>wa.me</code> para WhatsApp, <code>/checkout</code> para ir ao pagamento.');
+      expect(help).toContain('Se não sabe o que é, não use: peça para a IA analisar o site.');
+      expect(body).toContain('Todas as páginas: vale no site inteiro. Só as que contêm: escreva um pedaço do endereço');
+      expect(body).toContain('Pedaços de endereço separados por vírgula, para não contar ali');
+      expect(body).toContain('Para cada plataforma, o nome do evento que ela vai receber. <span class="so-js">O × tira a plataforma deste evento.</span>');
+      expect(body).toMatch(/data-kind="meta"[^]*Guia rápido: formulário = <b>Lead<\/b>; WhatsApp = <b>Contact<\/b>; agendamento = <b>Schedule<\/b>/);
+      expect(body).toMatch(/data-kind="ga4"[^]*Nome em minúsculas, sem espaço \(use _\)/);
+      expect(body).toMatch(/data-kind="google_ads"[^]*Só envie as conversões que você otimiza nas campanhas\./);
+      expect(body).toMatch(/data-kind="openai"[^]*formulário = <code>registration_completed<\/code>; WhatsApp = <code>contactwpp<\/code>/);
+      expect(body).toContain('Testar este evento: abre o site do cliente para você fazer a ação e conferir em Acompanhamento. Conta de verdade nas plataformas.');
+    }
+    const js = await (await req('/eventos.js')).text();
+    expect(js).toContain('[data-trigger-help]');
+    expect(js).toContain("li.getAttribute('data-for') !== v");
+  });
+
+  it('ajuda sem JS: a página continua usável (caixas de marcar, todos os campos e a ajuda no HTML)', async () => {
+    const body = await (await setup().req(`${E}/novo`, authed)).text();
+    expect(body).toContain('<span class="sem-js">Desmarque a caixa para tirar a plataforma deste evento.</span>');
+    expect(body).toMatch(/name="to_meta" value="1"/);
+    for (const n of ['form_selector', 'link_contains', 'element_selector', 'datalayer_event', 'pages_contains', 'never_pages']) expect(body).toContain(`name="${n}"`);
+    expect(body).toContain('<button class="btn">Salvar e publicar</button>');
+  });
+
   it('I6: remover a última plataforma de um tipo lista os eventos que perdem o destino', async () => {
     const body = await (await setup().req(`${P}/${GA4_ID}/editar`, authed)).text();
     expect(body).toContain('É a última plataforma Google Analytics 4 do cliente: ela sai de todos os eventos (Lead, Contato pelo WhatsApp, Agendamento).');

@@ -232,6 +232,7 @@ export function createApp(makeDeps: (env: Env) => Deps, opts: { now?: () => numb
   const now = opts.now ?? Date.now;
   const loginLimiter = new RateLimiter(5, 10 * 60_000, 10_000); // por isolate
   const sessions = new SessionCache(); // por isolate: sessão de membro validada, até 30 s
+  const userIds = new WeakMap<C, string>(); // id do membro logado, por requisição (Configurações gerais)
 
   app.onError((_err, c) => {
     console.error('panel_error'); // código fixo: sem detalhes nem dados nos logs
@@ -372,6 +373,7 @@ export function createApp(makeDeps: (env: Env) => Deps, opts: { now?: () => numb
     if (at && cached) {
       c.set('accessToken', at);
       c.set('email', cached.email);
+      userIds.set(c, cached.userId);
       return next();
     }
     // Consulta de membro adiantada pelo `sub` do token, em paralelo com o getUser. Só vale se o
@@ -415,6 +417,7 @@ export function createApp(makeDeps: (env: Env) => Deps, opts: { now?: () => numb
     if (validatedAt && key) sessions.set(key, { userId: user.id, email: user.email, member: true }, now(), tokenExpiry(validatedAt));
     c.set('accessToken', accessToken);
     c.set('email', user.email);
+    userIds.set(c, user.id);
     await next();
   });
 
@@ -778,7 +781,17 @@ export function createApp(makeDeps: (env: Env) => Deps, opts: { now?: () => numb
       return { nav, client, events, now: now(), motorHost: c.var.deps.motorHost, testOrigin: testOrigin(c.env), flash, errors: {} };
     },
   });
-  mountGeral(app, { loadNav });
+  mountGeral(app, {
+    loadNav,
+    now,
+    userId: (c) => {
+      const id = userIds.get(c);
+      if (!id) throw new Error('no_user_id'); // nunca segue sem saber quem está logado
+      return id;
+    },
+    tokenKey,
+    forgetUser: (userId, exceptKey) => sessions.deleteUser(userId, exceptKey),
+  });
 
   // ---------- Eventos (construtor) ----------
 

@@ -101,7 +101,7 @@ pnpm atualizar           # instala as dependências, envia as mudanças do banco
 pnpm conferir            # abre os endereços (motor, script, painel, página de teste e os ligados com pnpm dominio) e faz uma leitura no banco
 pnpm dominio             # mostra os endereços de traqueamento ligados ao motor
 pnpm dominio t.clienteum.com.br   # só no modo Completo: liga ao motor o endereço t.<site>, sem desligar os anteriores
-pnpm senha               # troca a senha do painel; é a PESSOA que roda, no terminal dela (a senha é digitada sem aparecer)
+pnpm senha               # para quem esqueceu a senha e não consegue entrar; é a PESSOA que roda, no terminal dela (a senha é digitada sem aparecer). Quem entra troca em Configurações gerais > Minha senha
 pnpm instalar --simular  # mostra os passos sem chamar nenhum serviço e sem gravar nada (vale também para atualizar, conferir e dominio)
 pnpm test                # todos os testes (pacotes, apps e instalador)
 pnpm -r typecheck        # checagem de tipos

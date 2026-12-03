@@ -30,6 +30,7 @@ import {
 } from '@tk/admin';
 import type { AdminPort, AuthPort, ClientDetail, ClientSummary, DataPort, Deps, Env, NavData, RecentEvent, Session } from './deps';
 import { createAiPort } from './ia';
+import { createTeamPort } from './equipe';
 import { motorClient } from './motor';
 import { deliveryStatus } from './status';
 
@@ -333,5 +334,5 @@ export function createDeps(env: Env): Deps {
     finishSwap: (clientId, from) => finishSwap(db, clientId, from),
   };
 
-  return { auth, data, admin, motorHost: env.MOTOR_HOST, ai: createAiPort(db, boundFetch) };
+  return { auth, data, admin, motorHost: env.MOTOR_HOST, ai: createAiPort(db, boundFetch), team: createTeamPort(service, anon) };
 }

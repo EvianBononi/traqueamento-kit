@@ -52,6 +52,11 @@ export class SessionCache {
   delete(key: string): void {
     this.map.delete(key);
   }
+
+  /** Esquece as sessões de um usuário (senha trocada ou membro removido), menos a chave `except`. */
+  deleteUser(userId: string, except?: string): void {
+    for (const [k, e] of this.map) if (e.value.userId === userId && k !== except) this.map.delete(k);
+  }
 }
 
 /** Chave do cache: SHA-256 (hex) do access token. */

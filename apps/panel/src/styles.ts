@@ -342,6 +342,16 @@ export const PANEL_CSS = `${[400, 500, 600, 700].map(font).join('\n')}
 .app .ia-cform .err { flex-basis: 100%; margin-top: 0; }
 .app .geral h2 { margin-bottom: 0; }
 .app .chave-salva { margin-top: 12px; }
+.app .membros { list-style: none; margin: 12px 0 0; padding: 0; }
+.app .membro { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 4px 12px; padding: 10px 0; border-top: 1px solid var(--line); }
+.app .membro-email { overflow-wrap: anywhere; font-weight: 500; color: var(--ink); }
+.app .membro details.remover { margin-top: 0; }
+.app .membro details.remover[open] { flex-basis: 100%; }
+.app details.add-membro { margin-top: 14px; }
+.app details.add-membro > summary { display: inline-flex; list-style: none; }
+.app details.add-membro > summary::-webkit-details-marker { display: none; }
+.app details.add-membro .pform { margin-top: 12px; }
+.app .cloudflare-nota { margin-top: 18px; }
 @media (max-width: 600px) {
   .app .sug { grid-template-columns: 22px minmax(0, 1fr); }
   .app .sug .ia-tags { grid-column: 2; justify-content: flex-start; }
@@ -446,6 +456,21 @@ export const PANEL_CSS = `${[400, 500, 600, 700].map(font).join('\n')}
 .app .editor [data-advanced] { margin: 0 0 10px; }
 .app .editor .err[hidden] { display: none; }
 .app .dest:not(:has(option[value=custom]:checked)) [data-sub=meta-custom] { display: none; }
+/* Ajuda do editor de eventos (para quem nunca configurou traqueamento). */
+.app .ev-guia { padding: 12px 14px; border-radius: 10px; background: var(--signal-soft); border: 1px solid #CDE7E2; font-size: 14px; color: var(--text); }
+.app .ev-guia p { margin: 0; }
+.app .ev-guia p + p { margin-top: 6px; }
+.app .ev-guia .regra { color: #7A3E00; background: #FFF7E6; border: 1px solid #F3D29B; border-radius: 8px; padding: 6px 10px; margin-top: 10px; }
+.app .editor .gatilho-ajuda p { margin: 0 0 4px; }
+.app .editor .gatilho-ajuda ul { margin: 0; padding-left: 18px; }
+.app .editor .gatilho-ajuda li { margin: 4px 0; }
+.app .editor .gatilho-ajuda.uma ul { list-style: none; padding-left: 0; }
+.app .editor .gatilho-ajuda [hidden] { display: none; }
+.app .editor .gatilho-ajuda .gl { font-weight: 600; color: var(--text); }
+.app .editor .gatilho-ajuda .warn { color: var(--queued); }
+.app .editor .dctl > .help { flex-basis: 100%; margin-top: 0; }
+.app .editor .passo-ajuda { margin: 0 0 8px; }
+.app .editor:not(.js) .so-js, .app .editor.js .sem-js { display: none; }
 
 /* Vazio */
 .app .empty { padding: 36px 0; }

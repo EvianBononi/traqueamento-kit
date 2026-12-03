@@ -25,6 +25,7 @@ import {
   type EventFormValues,
   type Platform,
   type PlatformKind,
+  type TriggerChoice,
   type WhenPart,
 } from '@tk/admin';
 import { EVENTOS_JS_PATH } from './eventos-js';
@@ -1239,12 +1240,60 @@ function options(list: Array<[string, string]>, current: string): H {
   return html`${list.map(([v, t]) => html`<option value="${v}"${v === current ? raw(' selected') : ''}>${t}</option>`)}`;
 }
 
+/** Ajuda de cada plataforma no editor de eventos, para quem nunca configurou traqueamento. */
+const DEST_HELP: Partial<Record<PlatformKind, H>> = {
+  meta: html`Escolha um evento padrão. Guia rápido: formulário = <b>Lead</b>; WhatsApp = <b>Contact</b>; agendamento = <b>Schedule</b>; cadastro = <b>CompleteRegistration</b>; página de obrigado = Personalizado <b>TypView</b>. Personalizado: só se precisar de um nome próprio.`,
+  ga4: html`Nome em minúsculas, sem espaço (use _). Guia: formulário = <code>generate_lead</code>; WhatsApp = <code>contact</code>; agendamento = <code>schedule</code>; página de obrigado = <code>typ_view</code>.`,
+  google_ads: html`Escolha a conversão (cadastrada em Plataformas &gt; Google Ads). Só envie as conversões que você otimiza nas campanhas.`,
+  openai: html`Guia: formulário = <code>registration_completed</code>; WhatsApp = <code>contactwpp</code>.`,
+};
+
+/** "Disparar quando": o que é, exemplo e como preencher. Sem JS, aparecem todas; com JS, só a escolhida. */
+const TRIGGER_HELP: Record<TriggerChoice, { what: H; example: H; fill: H; warn?: H }> = {
+  page: {
+    what: html`Quando alguém abre uma página.`,
+    example: html`página de obrigado (na Meta vira <b>TypView</b>, nunca Lead).`,
+    fill: html`escolha a página em "Em quais páginas" (ex.: <code>/obrigado</code>).`,
+  },
+  form: {
+    what: html`Quando alguém envia um formulário.`,
+    example: html`formulário de contato ou de orçamento.`,
+    fill: html`"Qualquer um com e-mail ou telefone" serve para a maioria dos sites. Formulário específico: # + id do formulário (botão direito no formulário &gt; Inspecionar &gt; procure <code>id=</code> na linha <code>&lt;form</code>).`,
+    warn: html`Formulário dentro de um quadro de outra ferramenta (iframe, um pedaço de outro site dentro da página) não é visto.`,
+  },
+  link: {
+    what: html`Quando alguém clica num link que contém um texto.`,
+    example: html`<code>wa.me</code> para WhatsApp, <code>/checkout</code> para ir ao pagamento.`,
+    fill: html`escreva o texto em "O endereço do link contém".`,
+  },
+  element: {
+    what: html`Quando alguém clica num botão específico.`,
+    example: html`o botão "Agendar" do site.`,
+    fill: html`escreva # + id do botão (botão direito no botão &gt; Inspecionar &gt; procure <code>id=</code>).`,
+  },
+  datalayer: {
+    what: html`Para sites que já mandam avisos ao Google Tag Manager.`,
+    example: html`<code>schedule</code>.`,
+    fill: html`escreva o nome exato do aviso. Se não sabe o que é, não use: peça para a IA analisar o site.`,
+  },
+};
+
+function triggerHelp(): H {
+  return html`<div class="help gatilho-ajuda" data-trigger-help>
+  <p class="gatilho-tit">O que cada opção quer dizer:</p>
+  <ul>${TRIGGER_CHOICES.map((t) => {
+    const h = TRIGGER_HELP[t];
+    return html`<li data-for="${t}"><b>${TRIGGER_LABELS[t]}:</b> ${h.what} <span class="gl">Exemplo:</span> ${h.example} <span class="gl">Como preencher:</span> ${h.fill}${h.warn ? html` <span class="warn">Atenção: ${h.warn}</span>` : ''}</li>`;
+  })}</ul>
+</div>`;
+}
+
 /** Linha de destino: logo, nome, campo e ×. Sem JS, a caixa "enviar" decide. */
 function destRow(kind: PlatformKind, label: H | string, on: boolean, control: H, err: string | undefined): H {
   return html`<div class="dest" data-kind="${kind}">
   <img src="${logoSrc(LOGOS[kind])}" alt="" width="20" height="20">
   <label class="dname"><input type="checkbox" class="dest-on" name="to_${kind}" value="1"${on ? raw(' checked') : ''}><span>${label}</span></label>
-  <div class="dctl">${control}${fieldError(err)}</div>
+  <div class="dctl">${control}${fieldError(err)}${DEST_HELP[kind] ? html`<span class="help">${DEST_HELP[kind]}</span>` : ''}</div>
   <button type="button" class="x" data-remove hidden aria-label="Não enviar este evento para ${PLATFORM_NAMES[kind]}">×</button>
 </div>`;
 }
@@ -1325,6 +1374,7 @@ function destinationsStep(c: ClientDetail, v: EventFormValues, errors: Record<st
   const removable = kinds.filter((k) => !(visit && k === 'ga4'));
   return html`<div class="passo"><div class="passo-num">2</div><div>
   <h3>Enviar para</h3>
+  <p class="ajuda passo-ajuda">Para cada plataforma, o nome do evento que ela vai receber. <span class="so-js">O × tira a plataforma deste evento.</span><span class="sem-js">Desmarque a caixa para tirar a plataforma deste evento.</span></p>
   ${rows.length ? rows : html`<p class="muted small">Nenhuma plataforma ativa. Adicione em <a href="${sectionHref(c.id, 'plataformas')}">Plataformas</a>.</p>`}
   ${removable.length
     ? html`<button type="button" class="mais" data-add hidden aria-expanded="false">+ Adicionar destino</button>
@@ -1332,7 +1382,6 @@ function destinationsStep(c: ClientDetail, v: EventFormValues, errors: Record<st
     (k) => html`<button type="button" class="btn-mini" data-kind="${k}"><img src="${logoSrc(LOGOS[k])}" alt="" width="16" height="16">${PLATFORM_NAMES[k]}</button>`,
   )}<span class="muted small" data-none hidden>Todas as plataformas ativas já estão neste evento. Para outra, adicione em <a href="${sectionHref(c.id, 'plataformas')}">Plataformas</a>.</span></div>`
     : ''}
-  <p class="ajuda">Na Meta dá para escolher um evento padrão ou digitar o nome exato de um evento personalizado.</p>
 </div></div>`;
 }
 
@@ -1351,7 +1400,7 @@ function whenStep(v: EventFormValues, errors: Record<string, string>, visit: boo
   <div class="campo"><label for="ev-trigger">Disparar quando</label><div><select class="input" id="ev-trigger" name="trigger"${invalid(errors.trigger)}>${options(
     [...(trigger === '' ? ([['', 'Escolha…']] as Array<[string, string]>) : []), ...TRIGGER_CHOICES.map((t): [string, string] => [t, TRIGGER_LABELS[t]])],
     trigger,
-  )}</select>${fieldError(errors.trigger)}</div></div>
+  )}</select>${fieldError(errors.trigger)}${triggerHelp()}</div></div>
   <div class="campo" data-when="form"><label for="ev-form_which">Qual formulário</label><div><select class="input" id="ev-form_which" name="form_which">${options(
     [
       ['any', 'Qualquer um com e-mail ou telefone'],
@@ -1360,7 +1409,7 @@ function whenStep(v: EventFormValues, errors: Record<string, string>, visit: boo
     val('form_which') === 'specific' ? 'specific' : 'any',
   )}</select></div></div>
   ${edInput({ name: 'form_selector', label: 'Seletor do formulário', value: val('form_selector'), placeholder: '#form-inscricao', mono: true, max: 512, err: errors.form_selector, when: 'form', sub: 'form-specific', selector: true, help: html`O id da tag <code>&lt;form&gt;</code> com # na frente (botão direito no formulário → <b>Inspecionar</b> → suba até a tag <code>&lt;form&gt;</code>).` })}
-  ${edInput({ name: 'link_contains', label: 'O endereço do link contém', value: val('link_contains'), placeholder: 'wa.me/, api.whatsapp.com/', mono: true, max: 4200, err: errors.link_contains, when: 'link', help: 'Separe por vírgula. Vale se o link tiver qualquer um.' })}
+  ${edInput({ name: 'link_contains', label: 'O endereço do link contém', value: val('link_contains'), placeholder: 'wa.me/, api.whatsapp.com/', mono: true, max: 4200, err: errors.link_contains, when: 'link', help: 'Ex.: wa.me para WhatsApp. Separe por vírgula. Vale se o link tiver qualquer um.' })}
   ${edInput({ name: 'element_selector', label: 'Seletor do botão', value: val('element_selector'), placeholder: '#botao-agendar', mono: true, max: 512, err: errors.element_selector, when: 'element', selector: true, help: html`No site, clique com o botão direito no botão → <b>Inspecionar</b> → copie o id e escreva <code>#id</code>.` })}
   ${edInput({ name: 'datalayer_event', label: 'Nome do evento', value: val('datalayer_event'), placeholder: 'ex.: schedule', mono: true, max: 128, err: errors.datalayer_event, when: 'datalayer', help: 'O nome exato que o site manda no dataLayer.' })}
   ${advanced ? html`<p class="help warn" data-advanced>Este evento tem regras de página avançadas; edite com cuidado. Se não mexer nos campos de página, elas ficam como estão.</p>` : ''}
@@ -1370,8 +1419,8 @@ function whenStep(v: EventFormValues, errors: Record<string, string>, visit: boo
       ['some', 'Só as que contêm…'],
     ],
     pages,
-  )}</select><input class="input mono" name="pages_contains" data-sub="pages-some" value="${val('pages_contains')}" placeholder="ex.: /inscricao" maxlength="2048" aria-label="Trecho do endereço das páginas" spellcheck="false" autocomplete="off"${invalid(errors.pages_contains)}></div>${fieldError(errors.pages_contains)}${fieldError(errors.pages_advanced)}${errors.pages_advanced ? html`<input type="hidden" name="confirm_pages" value="1">` : ''}</div></div>
-  ${edInput({ name: 'never_pages', label: 'Nunca nestas páginas', value: val('never_pages'), placeholder: 'opcional, ex.: /cadastro-obrigado', mono: true, max: 4200, err: errors.never_pages })}
+  )}</select><input class="input mono" name="pages_contains" data-sub="pages-some" value="${val('pages_contains')}" placeholder="ex.: /inscricao" maxlength="2048" aria-label="Trecho do endereço das páginas" spellcheck="false" autocomplete="off"${invalid(errors.pages_contains)}></div><span class="help">Todas as páginas: vale no site inteiro. Só as que contêm: escreva um pedaço do endereço (ex.: <code>/contato</code>).</span>${fieldError(errors.pages_contains)}${fieldError(errors.pages_advanced)}${errors.pages_advanced ? html`<input type="hidden" name="confirm_pages" value="1">` : ''}</div></div>
+  ${edInput({ name: 'never_pages', label: 'Nunca nestas páginas', value: val('never_pages'), placeholder: 'opcional, ex.: /cadastro-obrigado', mono: true, max: 4200, err: errors.never_pages, help: html`Pedaços de endereço separados por vírgula, para não contar ali (ex.: <code>/obrigado</code>).` })}
 </div></div>`;
 }
 
@@ -1385,7 +1434,12 @@ function editor(base: string, c: ClientDetail, e: EventDefinition | null, ui: { 
   const count = Object.keys(errors).length;
   return html`<form class="editor" method="post" action="${action}" id="editor" novalidate>
   ${banner(ui.error ? { kind: 'error', text: ui.error } : count ? { kind: 'error', text: count === 1 ? 'Confira o campo marcado.' : `Confira os ${count} campos marcados.` } : null)}
-  ${edInput({ name: 'name', label: 'Nome do evento', value: v.name ?? '', placeholder: 'ex.: Agendamento', max: 60, err: errors.name })}
+  <div class="ev-guia">
+    <p><b>Como funciona:</b> um evento é uma coisa que a pessoa faz no site (enviar um formulário, clicar no WhatsApp, agendar). Você escolhe quando ele acontece e para quais plataformas ele vai.</p>
+    <p>Exemplo: quando alguém envia o formulário de contato, mandar <b>Lead</b> para a Meta e <code>generate_lead</code> para o GA4.</p>
+    <p class="regra"><b>Não conte o mesmo Lead duas vezes:</b> se já existe um evento Lead para formulários, não crie outro igual.</p>
+  </div>
+  ${edInput({ name: 'name', label: 'Nome do evento', value: v.name ?? '', placeholder: 'ex.: Agendamento', max: 60, err: errors.name, help: 'Um nome para você reconhecer na lista. Ex.: Agendamento, Orçamento enviado.' })}
   ${whenStep(v, errors, visit, Boolean(e && !visit && hasAdvancedPages(e)))}
   ${destinationsStep(c, v, errors, visit, e?.key ?? null)}
   <div class="actions">
@@ -1395,6 +1449,7 @@ function editor(base: string, c: ClientDetail, e: EventDefinition | null, ui: { 
       ? html`<details class="excluir"><summary class="btn btn-quiet bad-text">Excluir</summary><span class="confirma">Excluir este evento? Ele para de ser medido no site. <button class="btn btn-danger" formaction="${base}/${e.key}/excluir" formnovalidate>Sim, excluir</button></span></details>`
       : ''}
   </div>
+  ${site ? html`<p class="ajuda">Testar este evento: abre o site do cliente para você fazer a ação e conferir em Acompanhamento. Conta de verdade nas plataformas.</p>` : ''}
   ${c.testEventCode
     ? html`<p class="ajuda" data-test-hint hidden>Abriu a página inicial do site principal em outra aba, com o modo de depuração ligado (o script mostra o que fez no console do navegador). Vá até a página do evento e faça a ação. É um evento de verdade: conta nas plataformas, mesmo com o código de teste. Na Meta, confira em Testar eventos, no Gerenciador de Eventos.</p>`
     : html`<p class="ajuda warn" data-test-hint hidden>Abriu a página inicial do site principal em outra aba, com o modo de depuração ligado (o script mostra o que fez no console do navegador). Vá até a página do evento e faça a ação. Atenção: é um evento de verdade e conta nas plataformas. Confira em Acompanhamento → Últimos eventos.</p>`}
